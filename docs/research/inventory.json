@@ -1566,6 +1566,37 @@
         "pairing": "brand=his returns rc=135; brand=wel with lowercase MAC pairs cleanly (PIN accepted, tokens written).",
         "launcher": "Lane 1 external launcher + watcher verified on LAN (working, measured slow on 5-app layout)."
       }
+    },
+    {
+      "id": "V0000.09.09F.P0930 (43A5FE)",
+      "model": "43A5FE",
+      "region": "EU_A",
+      "soc": "MTK9602",
+      "vidaa_os": "U09.09",
+      "transport_protocol": "3290",
+      "browser": "Chromium 111 \"odin\"",
+      "build_date": "2025-09-30",
+      "tested_by": [
+        "gh:krisstakos"
+      ],
+      "capabilities": {
+        "pairing": "blocked",
+        "launcher": "untested",
+        "native_home": "working",
+        "file_bridge_traversal": "open",
+        "file_bridge_write": "open",
+        "identity_gate": "untested",
+        "euladpp_untar": "untested",
+        "root": "achieved",
+        "notes": "Internal model 43A53FEVS_0004 (owner's Hisense_GetModelName). Root achieved in a 2026-12-17 follow-up on the same rc.local -> otaTest.sh primitive as 43A6K (09.09C.P0930) and 43E7HQ (09.09G.P0930): a small text hook written byte-exact via the file bridge fetches a stripped armv7 static-PIE tvtools bundle over /dev/tcp (file-bridge binary staging is unreliable here) and starts dropbear; root login confirmed (Uid 0), persistent across reboots. No interactive TTY (kernel lacks devpts and legacy ptys), so a no-PTY pipe shell is used. Firmware OTA frozen (Google-DoH REJECT + /tmp/hosts null-route of the update hosts). MQTT pairing stays blocked by stricter client-cert CA validation (TLSV1_ALERT_UNKNOWN_CA with a self-signed cert), matching 55A7KAU/55A56FEVS rather than the 50A51HUV reference unit; this root does not use pairing or the launcher. file_bridge_write is binary-safe for small single writes but intermittently corrupts under multi-chunk load — see capability_detail."
+      },
+      "capability_detail": {
+        "file_bridge_traversal": "HiUtils_createRequest fileRead mode 6 with ../ from /APPS read /etc/rc.d/rc.local, /usr/local/scripts/start-hisense.sh, /usr/local/scripts/start-superwatch.sh, /usr/local/scripts/OEMfacstart.sh, /opt/hisenseUI/startgui.sh and /proc/uptime; correct ENOENT for nonexistent paths. /usr/local/bin/openssh does not exist on this build, unlike some sibling models.",
+        "file_bridge_write": "Binary-safe (full 0x00-0xFF round-trips) and byte-exact at 256 B through 49152 B, repeatedly. At 65536 B one trial corrupted on readback (+1 byte) while a repeat trial at the identical size was clean — intermittent, not a hard reproducible boundary. At 262144 B readback was corrupted (+3 bytes) in the one trial run. At 1,048,576 B the write call reported success but the immediate fileRead of the same path failed outright. At 1,966,080 B (the real size of a typical static-binary bundle) the fileWrite call itself failed. Practical reading: do not trust a single large fileWrite on this build above roughly 50 KiB without reading back and verifying — chunking plus per-chunk verification was then exercised (c.html): at 48 KiB parts ~23% corrupted on readback (3 of 13), so per-part write-verify-retry is required and the chain pivoted to the fetch lane for binaries. Root cause (browser-bridge IPC framing vs. something else) not isolated.",
+        "pairing": "All four MQTT auth profiles (modern/middle/standard/legacy) got no CONNACK; a raw TLS probe isolated this to the TLS layer, not MQTT auth: a self-signed client cert is rejected with TLSV1_ALERT_UNKNOWN_CA. This build's broker validates the client certificate's CA, unlike the 50A51HUV reference unit (any cert completes the handshake there) — the same stricter behavior already recorded for 55A7KAU and 55A56FEVS. Not retried with the real CN=VidaaAppAndroidV01 cert from the official Android app.",
+        "root": "Primitive confirmed present and unmodified: /etc/rc.d/rc.local runs as root at boot and unconditionally execs /var/local/otaTest.sh if it exists (verbatim read, quoted in the README). /var/local is the rw ext4 partition (mmcblk0p39) and gets chmod 777 at boot, matching AGENTS.md. No existing hook, log or kill-switch file on this unit (otaTest.sh/otaTest.log/hook.off all ENOENT) at first testing. Root achieved in the 2026-12-17 follow-up via the fetch lane: the text hook was written to /var/local/otaTest.sh byte-exact through the bridge (read-back verified), rc.local ran it as root at boot, it fetched a stripped armv7 static-PIE tvtools bundle (busybox 1.36.1 + dropbear) over /dev/tcp, untarred to /var/local/tvtools and started dropbear on :2222. Root login confirmed (Uid 0 0 0 0); persistence verified across reboots (binaries on mmcblk0p39 ext4, self-contained hook). No interactive TTY — kernel has no devpts and no legacy BSD ptys, so a no-PTY pipe shell is used. OTA frozen in the hook (iptables OUTPUT REJECT of Google DoH 8.8.8.8/8.8.4.4:443 + /tmp/hosts null-route of the ota-tv/upgrade-plc-tv update hosts, nsswitch files-before-dns).",
+        "native_home": "DirectFB native C++ launcher (Lane 4). install-standalone.py doctor auto-matched the verified mtk9602-hisenseui profile; ABI gate passes (TV libstdc++ GLIBCXX 3.4.28 / CXXABI 1.3.12 >= the bundle's 3.4.22/1.3.9 ceiling), SELinux Permissive so in-place restore with no reboot. 60 s RAM trial rendered on-panel (first-frame ~0.8 s) and restored stock cleanly; then installed persistently to /APPS/alvidaa/directfb (immutable folder protection) with boot autostart hooked into /var/local/otaTest.sh (--hook-script, since --auto-hook found no /APPS/installer.ipk). Bundle: carteakey/alvidaa v4.0 release asset, sha256 1efc0e13...48ef59cf. Reboot-persistence confirmed across a full power cycle (launcher auto-started on cold boot, OTA freeze re-applied). Requires a relaxed-pin profile (mtk9602-hisenseui-09f: lmq/lomodelrpc bindings, skipFirmwarePins, empty Plex/secureExec pins) saved at docs/models/43A5FE/V0000.09.09F.P0930/directfb-models.json: the stock verified mtk9602-hisenseui profile's P1015 SHA pins block startup (preparation-error), and the generic auto profile breaks the power/standby key; with the adapted profile power/standby works (owner-confirmed). Vendor reboot is /bin/reboot->/basic/mtk_reboot run in the foreground. Teardown via install-standalone.py uninstall."
+      }
     }
   ]
 }
