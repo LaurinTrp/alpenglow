@@ -67,6 +67,7 @@ in the TV's system information and compare it character by character.
 New guides start from [_TEMPLATE.md](_TEMPLATE.md), which carries the
 fingerprint, the evidence labels and the required *What this guide includes
 and leaves out* section.
+| `75A61GEVS` | `V0000.09.09A.P0930` (VIDAA `U09.09`, EU) | MTK9602 (armv7l) | `otaTest.sh` boot hook (file-bridge `../` write) | cold-boot persistent; Lane 4 launcher runs | [README](75A61GEVS/V0000.09.09A.P0930/README.md) · [EVIDENCE](75A61GEVS/V0000.09.09A.P0930/EVIDENCE.md) · [MODDING](75A61GEVS/V0000.09.09A.P0930/MODDING.md) |
 
 This table is hand-maintained; the [tested-model matrix](../../README.md#tested-models)
 is generated from `inventory.json` and wins if the two disagree. `scripts/check.sh`

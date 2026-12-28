@@ -71,6 +71,7 @@ builds.
 | 50A6GV | US (MEX) | MTK9602 | U09.01 | V0015.09.01X.P0819 | 3290 | Chromium 111 "odin" | working | untested | achieved | [@JavToscano](https://github.com/JavToscano) |
 | 70A6K (internal 70A51HSV) | BRA (SSDP region 8) | MTK9602 (armv7l) | U09.09 | V0000.09.09K.P1124 | 3290 | Chromium 111 "odin" (Odin/111.5563.5.1, Chrome/111.0.5563.146 UA) | blocked | blocked | achieved | [@GabrielRoc](https://github.com/GabrielRoc) |
 | 50A53FEVS_0006 (HAAM / Welcome OEM, brand=wel) | EM_A (SAU) | MTK9602 | U09.09 | V0000.09.09F.P0930 | not-exposed-over-SSDP (dd.xml stub on :3366) | Chromium 111 (Linux armv7l, API 3.0.1) | working | untested | untested | [@elshorbagy38](https://github.com/elshorbagy38) |
+| 75A61GEVS | EU | MTK9602 (armv7l) | U09.09 | V0000.09.09A.P0930 (75A61GEVS) | not confirmed on this unit (SSDP descriptors on :18400 and :3366 returned empty, as on sibling 43E7HQ) | Chromium 111 "odin" (armv7l), not re-read on this unit | working | untested | achieved | [@fernandesyuri33](https://github.com/fernandesyuri33) |
 <!-- INVENTORY:END -->
 
 ## What each token means on each unit
@@ -350,6 +351,12 @@ never hand-edit between the markers.
 **50A53FEVS_0006 (HAAM / Welcome OEM, brand=wel) — V0000.09.09F.P0930**
 - `pairing` **working** — brand=his returns rc=135; brand=wel with lowercase MAC pairs cleanly (PIN accepted, tokens written).
 - `launcher` **working** — Lane 1 external launcher + watcher verified on LAN (working, measured slow on 5-app layout).
+
+**75A61GEVS — V0000.09.09A.P0930 (75A61GEVS)**
+- `pairing` **working** — RemoteNow PIN pairing with the 2024 app certificate, profile modern; paired and controlled over MQTT.
+- `launcher` **working** — RemoteNow pairing (lane 1) working; the TV is driven over MQTT. Lane 3 and Lane 4 both run on this unit.
+- `native_home` **working** — Lane 3: component swap in the stock app.js (byte-identical to 43E7HQ, mode 0775), rendered and launched apps, returned with Home. Lane 4: own DirectFB C++/GLES standalone launcher on the v4.1 stack installed via install-standalone.py over root SSH; first frame drawn, inputs/HDMI/AirPlay and stock TV Settings reachable, cold-boot persistent, falls back to stock hisenseUI on failure.
+- `root` **achieved** — Stock rc.local runs /var/local/otaTest.sh as uid 0 (hook log Uid: 0 0 0 0, CapEff 0000003fffffffff); hook planted via a browser file-bridge ../ write into /var/local (ext4, rw, no noexec). SELinux Permissive. Persists across a mains pull (~30 s) and a software reboot. Payload and write sequence withheld; teardown in MODDING.md.
 <!-- INVENTORY_DETAIL:END -->
 
 ## Community reports awaiting details
