@@ -4,6 +4,20 @@ PC-prepared tools for the 43A5FE (M7332, ARMv7). See the [capture research](../.
 
 The [TV app](app/README.md) runs everything on the TV with a remote-friendly settings page. The tools below are the separate building blocks and the PC preview.
 
+## Assembly order (end to end)
+
+The pipeline is **capture → per-edge RGB → transport → LEDs**: the TV grabs the screen, the renderer averages a band along each edge into LED colours, and a controller lights the strip. Two controller options exist — an Arduino/NeoPixel board over USB serial, or a [WLED](https://kno.wled.ge/) (ESP8266/ESP32) controller over UDP. Build it in this order:
+
+1. **Flash the controller.**
+   - *Arduino:* flash `arduino/arduino.ino` onto a 16 MHz ATmega328P board — see [Flashing the Arduino](#flashing-the-arduino) below.
+   - *WLED:* flash stock WLED onto the ESP and set its LED count and colour order; no sketch from this repo is needed.
+2. **Wire the LEDs and the data link.** Glue the strip with its **DI (data-in) end at the top-left corner** (front view), running clockwise: top, right, bottom, left. Power the strip from its **own** 5 V (or 12 V) supply sized for the LED count, tie that supply's **ground to the controller ground**, and feed the controller's data pin to the strip's data-in. For an Arduino, connect the TV's USB-serial adapter to the board's hardware UART (**TX↔RX, shared ground**); the TV USB port carries only serial. See [NeoPixel wiring](https://learn.adafruit.com/adafruit-neopixel-uberguide/basic-connections) and [power sizing](https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels).
+3. **Enable the USB-serial chip on the TV (Arduino path only).** CP210x / FTDI / PL2303 / F81232 adapters work with the stock kernel. A **CH340/CH341** board needs the [add-on kernel module](../usb-serial-ch341/README.md) built and loaded first. Confirm the board enumerates as `/dev/ttyUSB0`.
+4. **Install the TV app.** The [on-TV app](app/README.md) runs capture, the renderer and the serial/UDP output as one auto-starting service with a remote-friendly settings page: `TV_HOST=<ip> tools/ambilight/app/install.sh install` (prerequisites and tuning in its README).
+5. **Tune.** Set the per-edge LED counts, start corner and direction, brightness, saturation and smoothing from the settings page — or validate the layout first on the PC with the [live browser preview](#live-browser-preview-pc).
+
+Everything up to step 4 can be bench-tested from a PC (see the renderer and preview sections below) before anything runs on the TV.
+
 ## Build and test on the PC
 
 ```sh
@@ -54,6 +68,19 @@ Open `arduino/arduino.ino` in Arduino IDE with the Adafruit NeoPixel library ins
 Set `ALVIDAA_LED_COUNT`, `ALVIDAA_LED_PIN`, `ALVIDAA_BAUD`, `ALVIDAA_BRIGHTNESS` or `ALVIDAA_COLOR_ORDER` in the environment to override the sketch defaults. The 43A5FE setup (12 V strip with DI/BI inputs, 29+17+29+17) uses `ALVIDAA_LED_COUNT=92 ALVIDAA_COLOR_ORDER=NEO_RGB`. If the strip stays dark and its data pad pulls the signal low once powered, the data wire is on the DO/BO output end.
 
 This builds the 16 MHz ATmega328P variant into `firmware/ambilight/arduino-uno/`. Tested from a PC on a CH340 ATmega328P board (2026-12-21) with 92 pixels at 500000 baud. The first version lost every full-speed frame because its per-byte CRC loop and 16-bit divisions took longer than the 20 us between bytes; both were replaced. The TV-to-board stream works at 20 frames per second (2026-12-21). `avr-size` reports static RAM usage; allow an additional three bytes per NeoPixel for the library's dynamic RGB buffer, plus stack and heap overhead.
+
+### Flashing the Arduino
+
+`build-arduino.sh` only compiles; flashing is a separate step. Either open `arduino/arduino.ino` in the Arduino IDE (with Adafruit NeoPixel installed) and click **Upload**, or flash the `.hex` the build script produced with `avrdude`:
+
+```sh
+avrdude -c arduino -p atmega328p -P /dev/ttyUSB0 -b 115200 \
+    -U flash:w:firmware/ambilight/arduino-uno/alvidaa-ambilight.hex:i
+```
+
+The upload rate is the **bootloader's** baud (`-b 115200` for an Uno/Optiboot board, `-b 57600` for an older Nano bootloader) and is independent of the sketch's 500000-baud runtime link. `avrdude` resets the board into its bootloader by pulsing DTR/RTS, so the USB-serial adapter's DTR (or RTS) line must reach the board's reset pin — through the usual 100 nF capacitor on a bare adapter; if it is not wired, tap the board's reset button the instant the upload begins.
+
+The board can also be flashed **from the TV itself** over the installed serial link, by running `avrdude` against a small TCP-to-serial bridge that pulses DTR/RTS on connect. This was verified on the 43A5FE (signature read `1e 95 0f` and 16/16 flash-page reads at 115200 baud), but no bridge helper ships in this repo, so PC flashing is the supported path. See the [capture research](../../docs/models/50A51HUV/09.01O.P0813/findings/16-ambilight-capture-research.md).
 
 For a future test with the renderer and capture backend on the TV, send raw RGB24 frames at the agreed size and baud:
 
