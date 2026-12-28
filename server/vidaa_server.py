@@ -34,6 +34,10 @@ import urllib.parse
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 import paho.mqtt.client as mqtt
+if __package__:
+    from .weather import feed as weather_feed
+else:
+    from weather import feed as weather_feed
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ICONCACHE = os.path.join(HERE, "iconcache")
@@ -1008,6 +1012,10 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
         q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+
+        if u.path == "/api/weather":
+            forecast = weather_feed.get()
+            return self._json(forecast if forecast else {"error": "Weather unavailable"}, 200 if forecast else 503)
 
         if u.path == "/api/watcher":
             try:
