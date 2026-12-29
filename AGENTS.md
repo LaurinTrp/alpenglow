@@ -98,7 +98,7 @@ Two lanes share one TV:
    (this chain is MTK9602/armv7; HiSilicon models differ in partitions and
    tools). See findings 03–07 for the method, not just the constants.
 4. Add the unit to `docs/research/inventory.json` (single source of truth)
-   and run `scripts/gen-inventory.py` — the README compact matrix and the
+   and run `scripts/gen-inventory.py` — the README counts and the
    full table in `docs/research/TESTED-MODELS.md` both regenerate from it.
    By PR.
 5. **PR hygiene (do not dump your session scratchpad):** Model-report PRs
