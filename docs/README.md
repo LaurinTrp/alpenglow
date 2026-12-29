@@ -8,7 +8,7 @@ before making changes.
 
 | Goal | Guide |
 |---|---|
-| Keep the TV on stock firmware | [External Launcher setup](launcher/EXTERNAL-LAUNCHER.md) · [Pi service](launcher/DEPLOY.md) |
+| Keep the TV on stock firmware | [External Launcher setup](launcher/EXTERNAL-LAUNCHER.md) · [Interactive demo](demo.md) · [Pi service](launcher/DEPLOY.md) |
 | Run on a supported rooted TV | [Native Launcher setup](launcher/NATIVE-LAUNCHER.md) · [DirectFB reference](launcher/DIRECTFB-NATIVE-LAUNCHER.md) |
 | Maintain a 55A6NV on V0000.09.60L.Q0623 | [Install or remove](launcher/ALVIDAA-HOME-INSTALL.md) · [Change server](launcher/ALVIDAA-HOME-SERVER-MIGRATION.md) |
 | Explore apps | [Homebrew Channel](../tools/homebrew/README.md) |

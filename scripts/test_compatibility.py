@@ -46,6 +46,14 @@ class CompatibilityTests(unittest.TestCase):
         self.assertIn("Grouped report", html)
         self.assertIn("No exact guide", html)
 
+    def test_demo_renders_interactive_stage_and_fallback(self):
+        html = site["render_demo"]()
+        self.assertIn('id="demo-stage"', html)
+        self.assertIn('class="demo-fallback"', html)
+        self.assertIn('data-demo-theme="fjord"', html)
+        self.assertIn('data-demo-theme="minimal"', html)
+        self.assertIn('data-demo-theme="arcglass"', html)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,11 +5,45 @@
 **Recovery** · [Return to stock Home](#return-to-stock-home)
 
 The TV loads a web page from a Pi, NAS or PC on your network. The host must
-stay awake. Start with the [compatibility table](../research/TESTED-MODELS.md)
-and [security notes](../../SECURITY.md). You need Python 3 with venv, OpenSSL,
-the TV's LAN address and its Wi-Fi MAC address.
+stay awake. Start with the [compatibility table](../research/TESTED-MODELS.md),
+try the [interactive demo](../demo.md), and read [security notes](../../SECURITY.md).
+You need Python 3 (or Docker Compose), OpenSSL, the TV's LAN address and its
+Wi-Fi MAC address.
 
-## Prepare the host
+## Guided setup (recommended)
+
+Use the interactive setup wizard to convert your `.p12` keystore, verify TV
+reachability on TCP `36669`, detect your OEM brand, pair, and write
+`server/config.json` and `.env`:
+
+```sh
+git clone https://github.com/carteakey/alvidaa
+cd alvidaa
+python3 server/setup.py
+```
+
+Run read-only diagnostics at any time:
+
+```sh
+python3 server/setup.py doctor --tv <tv-ip>
+```
+
+## Run with Docker Compose
+
+After copying `.env.example` to `.env` (gitignored) and placing your extracted
+PEMs in `server/keys/` (or running `python3 server/setup.py`):
+
+```sh
+cp .env.example .env
+# Edit .env and set TV_HOST and TV_MAC
+docker compose --profile setup run --rm pair
+docker compose up -d
+```
+
+Check container health with `docker compose --profile setup run --rm doctor`.
+Stop the container anytime with `docker compose down`.
+
+## Manual Python setup
 
 Clone the repository and keep the certificate and key private.
 
@@ -72,7 +106,9 @@ your installed port when adapting its example.
 
 ## Return to stock Home
 
-Set `watcher.enabled` to `false` and restart the server, or stop the server.
-Press Home to verify stock Home stays visible. This leaves the tile installed.
-For removal follow the procedure for your installation method, including
+Run `python3 server/setup.py teardown` (or set `watcher.enabled` to `false` in
+`server/config.json`) and restart or stop the server (`docker compose down` or
+stop `vidaa_server.py`). Press Home to verify stock Home stays visible. This
+leaves the tile installed. For removal follow the procedure for your
+installation method, including
 [55A6NV uninstallation](ALVIDAA-HOME-INSTALL.md#uninstallation) if applicable.
