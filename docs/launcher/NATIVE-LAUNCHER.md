@@ -53,14 +53,15 @@ git pull
 After that, `./alvidaa update` is enough: it remembers the address and the key's
 location in `~/.config/alvidaa/tv.json`, never the key itself.
 
-It downloads the latest release, checks it against the published checksum and
-asks before changing anything. It then returns to stock Home, installs the new
+It downloads the latest release, checks that it was signed with an
+[alvidaa release key](../../backends/directfb-launcher/release-keys/README.md)
+and asks before changing anything. It then returns to stock Home, installs the new
 version, starts it and waits for its first picture. If that fails, it puts the
 previous version back and starts that instead. Your settings, apps and boot hook
 are kept. Expect stock Home on screen for about a minute.
 
-- **Go back to an older release:** `./alvidaa update --release v4.2`. Releases
-  before v4.2 have not been tested with this command.
+- **Go back to an older release:** `./alvidaa update --release v4.2`. v4.2
+  is the only unsigned release this command accepts, and only when you name it.
 - **If the update is interrupted:** the launcher stays off and the TV uses stock
   Home. Run the same command again to finish.
 - **TVs that restore stock Home by rebooting** (MTK9655) are not supported,
