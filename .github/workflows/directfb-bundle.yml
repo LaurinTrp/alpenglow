@@ -39,6 +39,7 @@ jobs:
             pkg-config \
             librsvg2-bin \
             python3-pil \
+            fonts-noto-core \
             cmake \
             meson \
             ninja-build \
@@ -79,7 +80,8 @@ jobs:
         run: |
           python3 backends/directfb-launcher/tv-runner/prepare-assets.py \
             --output firmware/directfb-launcher/assets \
-            --no-cjk
+            --no-cjk \
+            --require-noto
 
       - name: Package portable ARMv7 release bundle
         run: |
