@@ -59,10 +59,40 @@ a browser-only path that does not require the SSH shell to already work.
 Checksums of the touched files were taken before the first change and
 compared after removal.
 
+## DirectFB sideload (verified)
+
+This SoC's `directfb` row was `untested`/`provisional` repo-wide before this
+report. Verified here using this repo's own, unmodified
+`backends/directfb-launcher/examples/native-app-starter/` (MIT) — no new
+payload, just a confirmation run:
+
+- Built with a glibc cross toolchain pinned to a libc baseline this unit's
+  runtime satisfies; the default toolchain's newer baseline produced a
+  binary the unit refused to start (`GLIBC_2.34' not found`) even though
+  the ELF/ABI itself was correct. The unit's own `/lib/libc.so.6` tops out
+  at `GLIBC_2.32`.
+- `libdirectfb-1.4.so.0` is not on the default library search path on this
+  unit; it resolves at `/basic/lib/directfb/` (`LD_LIBRARY_PATH` needs that
+  plus `/basic/lib`, `/vendor/lib`, `/vendor/lib/utopia`).
+- With `DirectFBSetOption("session","0")` + `force-slave` +
+  `no-init-layer` + `no-sighandler` (already how the example is written),
+  the app joined the TV's already-running Fusion session as a slave. The
+  vendor Home/`SystemUI` process was never stopped or touched — this is a
+  materially different, lower-risk route than Lane 4's full UI replacement
+  (`native_replacement.cpp`), which this unit's `directfb` row does not
+  attempt to validate.
+- Owner-observed on screen, two runs (6 s and 30 s): the example's window
+  and tiles rendered, remote-control arrows moved the on-screen tile (3
+  input devices found: `MTK Smart TV IR Receiver`, `Hisense Consumer
+  Control`, `Hisense Keypad`), OK played an audible ALSA chime (18 key
+  presses registered on the 30 s run), and the process exited cleanly on
+  `SIGTERM` with no leftover window or process.
+
 ## Not attempted on this unit
 
-The native-Home / DirectFB lanes (`native_home`, `directfb`) were not
-tried here — the goal on this unit was terminal/SSH/firewall access, not
+The native-Home full-replacement lane (`native_home`, Lane 4's
+`native_replacement.cpp`) was not tried here — the goal on this unit was
+terminal/SSH/firewall access plus the DirectFB sideload check above, not
 replacing the vendor Home UI. Left `untested` in the inventory row rather
 than guessed.
 

@@ -74,7 +74,7 @@ builds.
 | 55S7SA (internal 55S7SAVS_01, serial type 55S7SA) | EU_A (CHE) | MTK9618 (mt5879; aarch64 kernel 5.4.302, armhf userland) | U09.60 | V0000.09.60E.Q0516 (55S7SA) | not-exposed-over-SSDP (dd.xml stub on :3366) | Chromium 111 "SurfMaster/6.1.0" (aarch64 UA) | untested | untested | achieved | [@Eisenfisch](https://github.com/Eisenfisch) |
 | 75A61GEVS | EU | MTK9602 (armv7l) | U09.09 | V0000.09.09A.P0930 (75A61GEVS) | not confirmed on this unit (SSDP descriptors on :18400 and :3366 returned empty, as on sibling 43E7HQ) | Chromium 111 "odin" (armv7l), not re-read on this unit | working | working | achieved | [@fernandesyuri33](https://github.com/fernandesyuri33) |
 | 43A5FE | EU_A | MTK9602 | U09.09 | V0000.09.09F.P0930 (43A5FE) | 3290 | Chromium 111 "odin" | untested | working | achieved | [@krisstakos](https://github.com/krisstakos) |
-| 65Q70QEVS_0002 | EU (country not probed) | MTK9618 (aarch64 kernel 5.4.302, 32-bit ARM userland) | U09.60 | V0000.09.60A.Q0602 (65Q70QEVS_0002) | untested (not probed) | Chromium 111 | untested | untested | achieved | [@MacRib](https://github.com/MacRib) |
+| 65Q70QEVS_0002 | EU (country not probed) | MTK9618 (aarch64 kernel 5.4.302, 32-bit ARM userland) | U09.60 | V0000.09.60A.Q0602 (65Q70QEVS_0002) | untested (not probed) | Chromium 111 | untested | working | achieved | [@MacRib](https://github.com/MacRib) |
 <!-- INVENTORY:END -->
 
 ## What each token means on each unit
@@ -376,6 +376,7 @@ never hand-edit between the markers.
 
 **65Q70QEVS_0002 — V0000.09.60A.Q0602 (65Q70QEVS_0002)**
 - `pairing` **untested** — Not exercised: this report used the root/SSH lane directly, not this repo's MQTT pairing flow.
+- `directfb` **working** — The unmodified native-app-starter example (MIT, already in this repo) joined the TV's running Fusion session as a slave (session=0, force-slave, no-init-layer, no-sighandler) without stopping the vendor Home/SystemUI process. Two bounded runs (6s, 30s) over SSH; owner confirmed the window and tiles on screen, remote arrows moved the on-screen tile, OK played an audible chime (18 key presses on the 30s run), and the process exited cleanly on SIGTERM both times with no leftover window or process.
 - `root` **achieved** — fetchFile wrote the installer IPK as uid 314; superwatch 83/82 installed it (Architecture: mtk9618); postinst ran as uid 0 with full capabilities and deployed a static key-only Dropbear on TCP 2222. A proof-and-revert cycle (write three markers, check, uninstall, re-check absence) ran before the persistent install.
 <!-- INVENTORY_DETAIL:END -->
 
