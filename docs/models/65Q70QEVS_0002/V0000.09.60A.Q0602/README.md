@@ -87,6 +87,11 @@ payload, just a confirmation run:
   Control`, `Hisense Keypad`), OK played an audible ALSA chime (18 key
   presses registered on the 30 s run), and the process exited cleanly on
   `SIGTERM` with no leftover window or process.
+- The example hard-codes a 1920x1080 window. Raised to 3840x2160 (this
+  unit's native panel resolution) with no other change: `DFBWindowDescription`
+  accepted it, the example logged `ready 3840x2160`, and a 10 s run with
+  remote input and ALSA audio worked the same as at 1080p. The DirectFB
+  layer is not fixed to 1080p on this unit.
 
 ## Not attempted on this unit
 
