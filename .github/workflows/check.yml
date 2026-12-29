@@ -36,6 +36,7 @@ jobs:
 
   tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 20 # Normally about 5; a hung test would otherwise run for 6 hours.
     steps:
       - uses: actions/checkout@v4
 
