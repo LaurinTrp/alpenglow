@@ -1773,7 +1773,10 @@ case "$tool" in stat|rmdir) exec /usr/bin/"$tool" "$@";; *) exit 127;; esac''')
         (install / 'manifest.json').write_text(json.dumps({'installDir': str(install), 'files': [
             {'tvPath': str(supervisor), 'sha256': self.mod.sha256_file(supervisor)}]}))
         (install / 'state/alvidaa-prefs.json').write_bytes(b'prefs')
-        status = self.mod.do_status(str(install), self.backend)
+        progress = io.StringIO()
+        with contextlib.redirect_stderr(progress):
+            status = self.mod.do_status(str(install), self.backend)
+        self.assertIn('Checking installed files: 0/1', progress.getvalue())
         self.assertTrue(status['filesIntact'])
         self.assertEqual(status['supervisor']['rc'], 0)
         # An older/missing snapshot helper must retain the tree; no fallback to cat/ln.

@@ -3195,7 +3195,11 @@ def do_status(install_dir: str, backend) -> dict:
         if manifest.get('modelProfile'):
             out['modelProfile'] = manifest['modelProfile']
         mismatches = []
-        for entry in manifest.get('files', []):
+        files = manifest.get('files', [])
+        for i, entry in enumerate(files):
+            # Each file costs SSH round trips, so a full check can take most of a minute.
+            if i % 10 == 0:
+                print(f'Checking installed files: {i}/{len(files)}', file=sys.stderr, flush=True)
             p = entry['tvPath']
             if not backend.exists(p) or sha256_bytes(backend.read_bytes(p)) != entry['sha256']:
                 mismatches.append(p)
