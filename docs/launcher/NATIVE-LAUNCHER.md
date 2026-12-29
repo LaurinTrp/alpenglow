@@ -68,6 +68,22 @@ are kept. Expect stock Home on screen for about a minute.
   because the check cannot continue across a reboot. Use the installer's
   `disable`, `upgrade` and `enable` actions.
 
+### From the TV
+
+From v4.3 on, **Home settings → Software update** installs later releases without
+a computer. Choose **Check now**, then **Install**.
+
+- The TV downloads the release while Home stays open, and checks the same
+  signature. If you open an app, it waits until you are back on Home.
+- Home then closes for about a minute. If the new version does not start or keeps
+  crashing, the previous one returns and a message says why.
+- Home asks GitHub for the latest version once a day. It never installs by
+  itself. Turn **Check every day** off to stop the daily request.
+- The row is missing on TVs that cannot check signatures, and on those that
+  restore stock Home by rebooting. Update those from a computer.
+- If the TV loses power during the switch and Home does not come back, run
+  `./alvidaa update` on a computer.
+
 ## Restore stock Home
 
 Review [teardown precautions](../../backends/directfb-launcher/README.md)
