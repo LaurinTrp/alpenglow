@@ -1,23 +1,23 @@
 # Tested models & how to report yours
 
-The README carries a compact matrix (model, firmware, launcher, root, who). The
-full table with every field lives below; this file also explains where each
-field comes from. A full step-by-step guide, when one exists for the exact model and
-firmware, lives under [models/](../models). To report by PR, add an entry to
-`inventory.json` and run `scripts/gen-inventory.py` to update the README
-and playbook tables.
-For a method-specific result, also add an observation to `exploits.json`
-and run `scripts/gen-exploits.py`; the generated [method inventory](EXPLOITS.md)
-separates reported results, verified results, and failed tests.
+Match the **model and full firmware string** in the table, then check the
+[model guide](../models/README.md) and the evidence below before installing.
+A missing row means we lack a report for that build.
+
+- **External Launcher** uses a LAN host. **Native Launcher** uses DirectFB on a rooted TV.
+  Results for one do not establish support for the other.
+- **trial** means a temporary run succeeded. Persistent installation remains unverified.
+- **partial** means some functions work. Read the limitations below.
+- **untested** means no result was recorded. **blocked** means a test hit a known obstacle.
+
+[Report your TV by pull request](../../CONTRIBUTING.md) with docs and JSON only.
+For a read-only check use [fingerprint-full.html](../../launcher/fingerprint-full.html)
+on your own LAN.
 
 ## The full matrix
 
-Every field, for every reported unit. The README carries a compact version
-because its column is narrow; this is the one to read when you are comparing
-builds.
-
 <!-- INVENTORY:START -->
-| Model | Region | SoC | VIDAA OS | Firmware | `transport_protocol` | Browser | Launcher | DirectFB | Root chain | Tested by |
+| Model | Region | SoC | VIDAA OS | Firmware | `transport_protocol` | Browser | External Launcher | Native Launcher (DirectFB) | Root chain | Tested by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 50A51HUV | US/CAN | MTK9602 | U09.01 | 09.01O.P0813 | 3290 | Chromium 111 "odin" | working | working | achieved | [@carteakey](https://github.com/carteakey) |
 | 55S7NEVS (MT9618 unit; S7N board family — same build covers 55U75LEVS / 65S7NAVS / 75S7NAVS) | EU | MTK9618 | U09.60 | 09.60X.Q0609 (2026-06) | ? | Chromium 111 | untested | untested | achieved | [u/possibly_matt](https://reddit.com/user/possibly_matt) |
@@ -52,7 +52,7 @@ builds.
 | 55U65QEVS (retail 55U7QTUK; serial type 55U6QE) | EU_A (Great Britain) | MTK9618 (aarch64 kernel 5.4.302, 32-bit ARM userland; mt5879) | U09.60 | V0000.09.60A.Q0602 (55U65QEVS) | untested (SSDP silent in recon; 36669/7000 answer) | Chromium 111 "odin" (WebExplorer/5.2.1) | working | untested | achieved | [@gwerneckp](https://github.com/gwerneckp) |
 | 65U7NQTUK | UK | unknown | U09.61 | 09.61B.Q0704 | unknown | unknown | blocked | untested | untested | [@ponciusz](https://github.com/ponciusz) |
 | 65U70QEVS (65U7QE) | EU_A (ESP) | MT9655 (aarch64 native — unlike 100U7Q which is 32-bit ARM) | U09.60 | V0000.09.60I.Q0804 | 3290 | Chromium 111.0.0.0 "Odin" (aarch64) | working | untested | achieved | [@jasimancas](https://github.com/jasimancas) |
-| 100U7SAU (SSDP modelName 100U7QE) | AU (EUEM AUS) | MT9655 (aarch64 kernel 5.15.180, aarch64 userland) | 9.05.00 | V02.09.50U.Q0311 | not exposed (stub dd.xml on :3366) | Chromium 111 (odin) | working | working | achieved | [@rtype-cpu](https://github.com/rtype-cpu) |
+| 100U7SAU (SSDP modelName 100U7QE) | AU (EUEM AUS) | MT9655 (aarch64 kernel 5.15.180, aarch64 userland) | 9.05.00 | V02.09.50U.Q0311 | not exposed (stub dd.xml on :3366) | Chromium 111 (odin) | working | trial | achieved | [@rtype-cpu](https://github.com/rtype-cpu) |
 | 55A6NV (platform model 55A60QUV) | BRA (Hisense_GetRegion AM; SSDP region 13) | MTK9603 | U09.60 | V0000.09.60L.Q0623 | 3290 | Chromium 111.5563.5.1 "Odin" (armv7l) | working | untested | achieved | [@TioLen](https://github.com/TioLen) |
 | 85U7SE | AU (owner-confirmed; AU presets in applist) | MTK9655 (MT5896 die, mt5877 family) | U09.62 | V0000.09.62M.Q0921 | not-exposed-over-SSDP | Chromium 111 "odin" WebViewer/3.0.0 (aarch64 UA, arm32 userland) | untested | untested | achieved | [@vsinh14](https://github.com/vsinh14) |
 | 65UR9S | ? | MT9655 (32-bit ARM userland) | U09.0 (from the 09.60 firmware generation; not read from the device) | V0000.09.60V.Q0618 | untested | Chromium 111 "WebViewer/7.0.15" (Cobalt, aarch64 UA) | untested | untested | achieved | unit owner |
@@ -80,7 +80,7 @@ builds.
 ## What each token means on each unit
 
 Every capability cell above is a single vocabulary token —
-`working | gated | closed | open | armed | achieved | blocked | untested | n-a` —
+`working | trial | partial | gated | closed | open | armed | achieved | blocked | untested | n-a` —
 so the matrix stays sortable and diffable. The measurement behind the token
 lives in the optional `capability_detail` object of the same row in
 `inventory.json` and renders below. Generated by `scripts/gen-inventory.py`;
@@ -247,7 +247,7 @@ never hand-edit between the markers.
 - `pairing` **working** — modern profile via Sidee; an MQTT session kicks a concurrent Sidee session off the broker (one session per TV).
 - `launcher` **working** — Lane 2 verified 2026-11-25: alvidaa-home tile registered in launcher/allAppsInfo.txt and launched via ui_service/actions/launchapp after a VIDAA sweep; bridge served the page on 127.0.0.1:8770. Retired in favour of lane 3 the same day.
 - `native_home` **working** — alvidaa native Home via the operationui app.js /Launcher route component swap (candidate pinned to stock sha256 96dc95be6afd0d0f8d5806a8c54e14036ee59ca0a8dd84f68c70072875abb31c; candidate md5 e751bee542bcba88148283e6e600bc8a). Stock backup kept on-device (/var/local/app.js.stock-2026-11-25) and off-TV. Rollback = restore stock app.js + reboot. Owner-confirmed working 2026-11-25; survives reboot.
-- `directfb` **working** — Lane 4 `auto-systemui` trial takeover only: SystemUI replacement, GPU, remote, catalog, Netflix/YouTube launch and Home return, STR/focus logging, and reboot restore confirmed on a live contributor sweep. The persistent boot hook and native `app.json` sideloading under enforcing SELinux are still unproven here, so treat this as a trial result, not an install result. See docs/models/100U7SAU/V02.09.50U.Q0311/findings/01-lane4-directfb-launcher.md.
+- `directfb` **trial** — Lane 4 `auto-systemui` trial takeover only: SystemUI replacement, GPU, remote, catalog, Netflix/YouTube launch and Home return, STR/focus logging, and reboot restore confirmed on a live contributor sweep. The persistent boot hook and native `app.json` sideloading under enforcing SELinux are still unproven here, so treat this as a trial result, not an install result. See docs/models/100U7SAU/V02.09.50U.Q0311/findings/01-lane4-directfb-launcher.md.
 - `root` **achieved** — Key-only SSH on 8009 with root uid 0; boot persistence via re_sshd BaseService in tv.vidaa.jsservice.basic/CHA/services + one serviceList.json autoStart entry; re-arms at every cold boot (ARMED attempt 1, two consecutive boots verified).
 
 **55A6NV (platform model 55A60QUV) — V0000.09.60L.Q0623**

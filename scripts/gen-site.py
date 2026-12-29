@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parent.parent
 REPO = "https://github.com/carteakey/alvidaa"
 BRANCH = "main"
 
-ROOT_PAGES = ["README.md", "AGENTS.md", "SECURITY.md", "TODO.md"]
+ROOT_PAGES = ["README.md", "CONTRIBUTING.md", "CONTRIBUTORS.md", "AGENTS.md", "SECURITY.md", "TODO.md"]
 SCAN_DIRS = ["docs", "tools"]
 SKIP_PARTS = {"fixtures", "node_modules", ".git"}
 
@@ -45,22 +45,34 @@ CURATED_SECTIONS = [
         True,
         [
             ("Overview", "README.md"),
-            ("Tested Models Matrix", "docs/research/TESTED-MODELS.md"),
-            ("The Three Lanes", "docs/launcher/LANES.md"),
-            ("Security & Disclosure", "SECURITY.md"),
-            ("Publication Policy", "docs/DISCLOSURE.md"),
+            ("Check compatibility", "docs/research/TESTED-MODELS.md"),
+            ("External Launcher", "docs/launcher/EXTERNAL-LAUNCHER.md"),
+            ("Native Launcher", "docs/launcher/NATIVE-LAUNCHER.md"),
+            ("Security and recovery", "SECURITY.md"),
         ],
         [],
     ),
     (
-        "Launcher & Native Home",
+        "Using alvidaa",
         True,
         [
-            ("External Server Deploy", "docs/launcher/DEPLOY.md"),
-            ("Reversible Install (09.60+)", "docs/launcher/ALVIDAA-HOME-INSTALL.md"),
-            ("Server URL Migration", "docs/launcher/ALVIDAA-HOME-SERVER-MIGRATION.md"),
-            ("On-TV Loopback Bridge", "docs/launcher/BRIDGE_DEPLOY.md"),
-            ("Native Home Implementations", "tools/launcher-host/IMPLEMENTATIONS.md"),
+            ("Homebrew Channel", "tools/homebrew/README.md"),
+            ("Pi service", "docs/launcher/DEPLOY.md"),
+            ("55A6NV installation", "docs/launcher/ALVIDAA-HOME-INSTALL.md"),
+            ("55A6NV server migration", "docs/launcher/ALVIDAA-HOME-SERVER-MIGRATION.md"),
+        ],
+        [],
+    ),
+    (
+        "Developers",
+        False,
+        [
+            ("Contributing", "CONTRIBUTING.md"),
+            ("Launcher architecture", "docs/launcher/LANES.md"),
+            ("DirectFB reference", "docs/launcher/DIRECTFB-NATIVE-LAUNCHER.md"),
+            ("Executable launchers", "docs/launcher/EXECUTABLE-LAUNCHER-LAYER.md"),
+            ("On-TV Bridge", "docs/launcher/BRIDGE_DEPLOY.md"),
+            ("Legacy Native Home", "tools/launcher-host/IMPLEMENTATIONS.md"),
             ("Native Alvidaa UI", "tools/launcher-host/NATIVE-ALVIDAA.md"),
             ("Native Variants", "tools/launcher-host/VARIANTS.md"),
             ("Install Verification", "tools/launcher-host/VERIFY-INSTALL.md"),
@@ -88,6 +100,7 @@ CURATED_SECTIONS = [
         "Root & Research",
         True,
         [
+            ("Publication policy", "docs/DISCLOSURE.md"),
             ("Model Guide Index", "docs/models/README.md"),
             ("Method & Exploit Catalogue", "docs/research/EXPLOITS.md"),
             ("Patched Firmware Playbook", "docs/research/10-patched-firmware-playbook.md"),
@@ -103,6 +116,7 @@ PROJECT_SECTION = (
     "Project & Maintainers",
     False,
     [
+        ("Contributors", "CONTRIBUTORS.md"),
         ("The Full Story", "docs/project/STORY.md"),
         ("AI Agent Briefing", "AGENTS.md"),
         ("Roadmap (TODO)", "TODO.md"),
@@ -1122,10 +1136,10 @@ def load_inventory_stats() -> dict:
 
 
 def section_for_page(rel: str) -> str:
-    if rel in ("README.md", "SECURITY.md", "docs/DISCLOSURE.md"):
+    if rel in ("README.md", "SECURITY.md", "docs/DISCLOSURE.md", "CONTRIBUTING.md"):
         return "Getting Started"
     if rel.startswith("docs/launcher/") or rel.startswith("tools/launcher-host/"):
-        return "Launcher & Native Home"
+        return "Launcher"
     if rel.startswith("docs/models/"):
         parts = Path(rel).parts
         if len(parts) >= 4:
@@ -1133,7 +1147,7 @@ def section_for_page(rel: str) -> str:
         return "Model Guides"
     if rel.startswith("docs/research/"):
         return "Research"
-    if rel.startswith("docs/project/") or rel in ("AGENTS.md", "TODO.md", "docs/README.md"):
+    if rel.startswith("docs/project/") or rel in ("AGENTS.md", "TODO.md", "docs/README.md", "CONTRIBUTORS.md"):
         return "Project"
     return "Tooling"
 
@@ -1211,14 +1225,14 @@ def render_home_hero(stats: dict) -> str:
   </div>
   <div class="path-grid">
     <a class="path-card" href="#quickstart--the-launcher">
-      <div class="path-card-kicker">No Root · Safe</div>
-      <div class="path-card-title">Custom Launcher</div>
-      <div class="path-card-desc">Replace the ad-filled home screen over MQTT without touching root.</div>
+      <div class="path-card-kicker">Setup</div>
+      <div class="path-card-title">Choose a launcher</div>
+      <div class="path-card-desc">Compare the External Launcher and Native Launcher.</div>
     </a>
     <a class="path-card" href="docs/models/index.html">
       <div class="path-card-kicker">Model-Specific</div>
       <div class="path-card-title">Model &amp; Root Guides</div>
-      <div class="path-card-desc">Match your exact model and firmware string across {stats['guides']} verified guides.</div>
+      <div class="path-card-desc">Match your exact model and firmware string across {stats['guides']} model guides.</div>
     </a>
     <a class="path-card" href="docs/research/TESTED-MODELS.html">
       <div class="path-card-kicker">Compatibility</div>

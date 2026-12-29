@@ -49,7 +49,7 @@ This runs three strict verification stages:
    - Every tracked Shell script passes `bash -n`.
    - All relative Markdown links resolve to real files on disk.
    - All model guides are indexed in `docs/models/README.md`.
-   - Capability status vocabulary is strictly enforced repo-wide (`working | gated | closed | open | armed | achieved | blocked | untested | n-a`).
+   - Capability status vocabulary is strictly enforced repo-wide (`working | trial | partial | gated | closed | open | armed | achieved | blocked | untested | n-a`).
 3. **Secret & PII Sanitizer (`tools/sanitize/scan.py`)**:
    - Zero committed private keys, certificates, device serials, MAC addresses, or raw RFC 1918 LAN IPs.
 

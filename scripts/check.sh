@@ -221,7 +221,7 @@ python3 - <<'PY' || fail=1
 # capability_detail object, which TESTED-MODELS.md renders.
 import json, sys
 
-VOCAB = {"working", "gated", "closed", "open", "armed", "achieved",
+VOCAB = {"working", "trial", "partial", "gated", "closed", "open", "armed", "achieved",
          "blocked", "untested", "n-a"}
 
 try:

@@ -73,7 +73,7 @@ New guides start from [_TEMPLATE.md](_TEMPLATE.md), which carries the
 fingerprint, the evidence labels and the required *What this guide includes
 and leaves out* section.
 
-This table is hand-maintained; the [tested-model matrix](../../README.md#tested-models)
+This table is hand-maintained; the [tested-model matrix](../research/TESTED-MODELS.md)
 is generated from `inventory.json` and wins if the two disagree. `scripts/check.sh`
 fails if a guide exists here without a row.
 
