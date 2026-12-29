@@ -65,6 +65,7 @@
 | V0000.09.09A.P0930 (75A61GEVS) (75A61GEVS, EU) | MTK9602 (armv7l) | untested | open | untested | untested | achieved | [@fernandesyuri33](https://github.com/fernandesyuri33) |
 | V0000.09.09F.P0930 (43A5FE) (43A5FE, EU_A) | MTK9602 | open | open | untested | untested | achieved | [@krisstakos](https://github.com/krisstakos) |
 | V0000.09.60A.Q0602 (65Q70QEVS_0002) (65Q70QEVS_0002, EU (country not probed)) | MTK9618 (aarch64 kernel 5.4.302, 32-bit ARM userland) | untested | untested | untested | untested | achieved | [@MacRib](https://github.com/MacRib) |
+| V0011.09.09C.P0930 (43A6KTUK (internal 43A53FEVS_0011), ?) | ? | open | open | untested | untested | achieved | [u/Sufficient_Damage541](https://reddit.com/user/Sufficient_Damage541) |
 <!-- INVENTORY:END -->
 
 **Read of the table:** the July EU_A reporter observed `fileWrite` rejected
