@@ -34,7 +34,7 @@ services:
     tty: true
     environment:
       TV_HOST: ${TV_HOST:?Set TV_HOST in .env to your TV LAN IP}
-      TV_MAC: ${TV_MAC:?Set TV_MAC in .env to your TV Wi-Fi MAC}
+      TV_MAC: ${TV_MAC:-}
       TV_BRAND: ${TV_BRAND:-auto}
       TV_MAC_CASE: ${TV_MAC_CASE:-auto}
     volumes:
