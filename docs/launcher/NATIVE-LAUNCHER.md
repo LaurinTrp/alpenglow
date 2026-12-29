@@ -41,6 +41,32 @@ that the stock interface returns.
 Only proceed to the guide's persistent install on a build with evidence for
 that step. If a check fails, keep stock Home and record the failure.
 
+## Update
+
+Once the launcher is installed, update your checkout and run one command:
+
+```sh
+git pull
+./alvidaa update --host <tv-ip> --port <port> --key <ssh-key> --known-hosts <known_hosts>
+```
+
+After that, `./alvidaa update` is enough: it remembers the address and the key's
+location in `~/.config/alvidaa/tv.json`, never the key itself.
+
+It downloads the latest release, checks it against the published checksum and
+asks before changing anything. It then returns to stock Home, installs the new
+version, starts it and waits for its first picture. If that fails, it puts the
+previous version back and starts that instead. Your settings, apps and boot hook
+are kept. Expect stock Home on screen for about a minute.
+
+- **Go back to an older release:** `./alvidaa update --release v4.2`. Releases
+  before v4.2 have not been tested with this command.
+- **If the update is interrupted:** the launcher stays off and the TV uses stock
+  Home. Run the same command again to finish.
+- **TVs that restore stock Home by rebooting** (MTK9655) are not supported,
+  because the check cannot continue across a reboot. Use the installer's
+  `disable`, `upgrade` and `enable` actions.
+
 ## Restore stock Home
 
 Review [teardown precautions](../../backends/directfb-launcher/README.md)
