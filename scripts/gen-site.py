@@ -33,6 +33,7 @@ REPO = "https://github.com/carteakey/alvidaa"
 BRANCH = "main"
 
 EXPLORER = "docs/compatibility.md"
+DEMO = "docs/demo.md"
 CAPABILITIES = {
     "launcher": "External Launcher",
     "directfb": "Native Launcher",
@@ -55,6 +56,7 @@ CURATED_SECTIONS = [
         [
             ("Overview", "README.md"),
             ("Compatibility Explorer", EXPLORER),
+            ("Interactive demo", DEMO),
             ("Full compatibility matrix", "docs/research/TESTED-MODELS.md"),
             ("External Launcher", "docs/launcher/EXTERNAL-LAUNCHER.md"),
             ("Native Launcher", "docs/launcher/NATIVE-LAUNCHER.md"),
@@ -140,6 +142,7 @@ PROJECT_SECTION = (
 
 WIDE_PAGES = {
     EXPLORER,
+    DEMO,
     "README.md",
     "docs/models/README.md",
     "docs/research/TESTED-MODELS.md",
@@ -1216,6 +1219,58 @@ def render_explorer(builds: list, pages: dict) -> str:
 </section>"""
 
 
+def render_demo() -> str:
+    return """
+<section id="demo-stage" aria-label="Interactive launcher preview">
+  <div class="demo-fallback">
+    <img src="img/launcher-home.png" alt="alvidaa launcher preview on a Hisense VIDAA TV">
+    <p>Enable JavaScript to navigate the interactive launcher demo in your browser.</p>
+  </div>
+  <div class="demo-interactive" hidden>
+    <div class="demo-toolbar">
+      <div class="demo-modes" role="group" aria-label="Launcher views">
+        <button type="button" data-demo-theme="fjord" aria-pressed="true">Nordic Fjord</button>
+        <button type="button" data-demo-theme="minimal" aria-pressed="false">Minimal</button>
+        <button type="button" data-demo-theme="arcglass" aria-pressed="false">ArcGlass</button>
+      </div>
+      <span class="demo-hint">Click the TV screen or use Arrow keys, Enter, and 1–6</span>
+    </div>
+    <div class="demo-tv" data-theme="fjord" tabindex="0" aria-label="Simulated VIDAA TV home screen">
+      <div class="demo-top">
+        <div>
+          <div class="demo-clock">14:00</div>
+          <div class="demo-date">LIVE PREVIEW</div>
+        </div>
+        <span class="demo-pill"><span class="demo-dot" aria-hidden="true"></span>LAN · Local only</span>
+      </div>
+      <div class="demo-hero">
+        <div class="demo-hero-title">HDMI 1 · PlayStation 5</div>
+        <div class="demo-hero-sub">● Signal detected · Press OK to switch</div>
+      </div>
+      <div>
+        <div class="demo-row-label">Inputs &amp; Sources</div>
+        <div class="demo-row inputs"></div>
+        <div class="demo-row-label">Your Apps</div>
+        <div class="demo-row apps"></div>
+      </div>
+      <div class="demo-toast" role="status" aria-live="polite"></div>
+    </div>
+    <div class="demo-controls">
+      <div class="demo-dpad" role="group" aria-label="Simulated TV remote">
+        <button type="button" data-demo-act="left" aria-label="Move left">◀</button>
+        <button type="button" data-demo-act="up" aria-label="Move up">▲</button>
+        <button type="button" data-demo-act="down" aria-label="Move down">▼</button>
+        <button type="button" data-demo-act="right" aria-label="Move right">▶</button>
+        <button type="button" data-demo-act="ok">OK</button>
+        <button type="button" data-demo-act="home">Home</button>
+        <button type="button" data-demo-act="clock">12h / 24h</button>
+      </div>
+      <span class="demo-hint">Simulated locally — no TV connection required</span>
+    </div>
+  </div>
+</section>"""
+
+
 def load_inventory_stats() -> dict:
     inv_path = ROOT / "docs/research/inventory.json"
     if not inv_path.exists():
@@ -1482,6 +1537,7 @@ def render(
     body = md.convert(text)
     if page_rel == "README.md":
         body = body.replace("https://carteakey.github.io/alvidaa/docs/compatibility.html", EXPLORER)
+        body = body.replace("https://carteakey.github.io/alvidaa/docs/demo.html", DEMO)
     body = rewrite_links(body, page_rel, pages, asset_set)
     body, toc_items = enhance_html(body)
 
@@ -1537,7 +1593,7 @@ def render(
         plain_excerpt = plain_excerpt[len(page_title):].strip(" —-:")
     priority = 0
     if page_rel in (
-        EXPLORER, "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/DISCLOSURE.md",
+        EXPLORER, DEMO, "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/DISCLOSURE.md",
         "docs/research/TESTED-MODELS.md", "docs/models/README.md",
         "docs/launcher/EXTERNAL-LAUNCHER.md", "docs/launcher/NATIVE-LAUNCHER.md",
         "tools/homebrew/README.md",
@@ -1566,6 +1622,13 @@ def render(
         body = body.replace(marker, render_explorer(inventory["firmwares"], pages))
         page_css = (ROOT / "scripts/compatibility.css").read_text(encoding="utf-8")
         page_js = (ROOT / "scripts/compatibility.js").read_text(encoding="utf-8")
+    elif page_rel == DEMO:
+        marker = "<!-- LAUNCHER_DEMO -->"
+        if body.count(marker) != 1:
+            raise ValueError(f"Expected one demo marker in {DEMO}")
+        body = body.replace(marker, render_demo())
+        page_css = (ROOT / "scripts/demo.css").read_text(encoding="utf-8")
+        page_js = (ROOT / "scripts/demo.js").read_text(encoding="utf-8")
 
     html_doc = f"""<!DOCTYPE html>
 <html lang="en"><head>
