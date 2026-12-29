@@ -67,6 +67,7 @@ builds.
 | 32A4Q | EU_A | NT72690 | U09.60 | V0008.09.60U.Q0609 | 3290 | Chromium 111 / WebViewer 4.5.0 (aarch64) | working | untested | untested | [@SiMo3373](https://github.com/SiMo3373) |
 | 55M650ME | ? | MTK9602 (armv7l) | U09.09 | V0000.09.09C.P0930 (55M650ME) | ? | Chromium 111 "odin" (armv7l) | working | untested | achieved | [@SGNight](https://github.com/SGNight) |
 | 55M650ME | ? | MTK9602 (armv7l) | U09.62 | V0000.09.62Q.Q1012 | ? | Chromium (cobalt) "odin" (armv7l), not re-read on this build | working | untested | achieved | [@SGNight](https://github.com/SGNight) |
+| 65Q70QEVS_0002 | EU (country not probed) | MTK9618 (aarch64 kernel 5.4.302, 32-bit ARM userland) | U09.60 | V0000.09.60A.Q0602 (65Q70QEVS_0002) | untested (not probed) | Chromium 111 | untested | untested | achieved | [@MacRib](https://github.com/MacRib) |
 <!-- INVENTORY:END -->
 
 ## What each token means on each unit
@@ -326,6 +327,10 @@ never hand-edit between the markers.
 - `euladpp_untar` **untested** — Not tested; the root lane on this unit is the stock rc.local hook, not the euladpp untar condition.
 - `devtools_forge` **untested** — Not tested, and the forge lane is not even open here: the engine process carries --remote_debugging_port=9666 and --webdriver_port=4445, but nothing listens on either and a connect to 127.0.0.1:9666 from the TV itself is refused.
 - `root` **achieved** — ACHIEVED and verified on the owner unit after the update, 2026-12-17 12:26 (uptime 179 s): the vidaa-su daemon (pid 926, static armv7 musl Rust) on 2323 (shell) and 2324 (adb-shaped command lane), the hardening loop (pid 940) and the boot hook (pid 941) all came back by themselves. The chain is unchanged from 09.09: /etc/rc.d/rc.local runs /var/local/otaTest.sh as uid 0. The daemon fails closed at boot while the network is still down and re-asserts the rules once it is up. Re-verified after a controlled reboot the same day (14:32): every lane came back by itself - the daemon, the adblocker, the hardening loop (exactly one), the firewall rules, the resolver pin and the Home.
+
+**65Q70QEVS_0002 — V0000.09.60A.Q0602 (65Q70QEVS_0002)**
+- `pairing` **untested** — Not exercised: this report used the root/SSH lane directly, not this repo's MQTT pairing flow.
+- `root` **achieved** — fetchFile wrote the installer IPK as uid 314; superwatch 83/82 installed it (Architecture: mtk9618); postinst ran as uid 0 with full capabilities and deployed a static key-only Dropbear on TCP 2222. A proof-and-revert cycle (write three markers, check, uninstall, re-check absence) ran before the persistent install.
 <!-- INVENTORY_DETAIL:END -->
 
 ## Community reports awaiting details
