@@ -1595,6 +1595,39 @@
         "file_bridge_write": "basic/fetcher fetchFile writes as uid 314 into existing /APPS paths: sw2.js into tv.vidaa.jsservice.basic/CHA/functions/fetch/ and installer.ipk to /APPS (ret:true 'download finished'; sw2.js read back). The system package has no functions/fetch. Browser fileWrite not probed.",
         "root": "Fetcher (uid 314) -> superwatch 83/82 -> opkg postinst uid 0 (CapEff 0000003fffffffff) -> key-only static ARMv7 musl Dropbear 2022.83 on 0.0.0.0:8008 (fill_passwd + /etc/shells->/APPS/shell patches). Boot persistence via re_sshd serviceList autostart; verified across two cold boots (/sbin/reboot). Teardown in the model guide."
       }
+    },
+    {
+      "id": "V0000.09.09A.P0930 (75A61GEVS)",
+      "model": "75A61GEVS",
+      "region": "EU",
+      "soc": "MTK9602 (armv7l)",
+      "vidaa_os": "U09.09",
+      "transport_protocol": "not confirmed on this unit (SSDP descriptors on :18400 and :3366 returned empty, as on sibling 43E7HQ)",
+      "browser": "Chromium 111 \"odin\" (armv7l), not re-read on this unit",
+      "build_date": "2025-09-30",
+      "tested_by": [
+        "gh:fernandesyuri33"
+      ],
+      "capabilities": {
+        "pairing": "working",
+        "launcher": "working",
+        "file_bridge_traversal": "untested",
+        "file_bridge_write": "open",
+        "identity_gate": "untested",
+        "euladpp_untar": "untested",
+        "root": "achieved",
+        "notes": "Owner unit, own-hardware research. Same MTK9602 P0930 root chain as 43A6K/43E7HQ: browser file-bridge ../ write plants /var/local/otaTest.sh, run as uid 0 by the stock rc.local (SELinux Permissive, confirmed 0 on 2026-12-28); static ARMv7 Dropbear key-only on :2222; root persists across cold boot and reboot. Stock operation-ui app.js is byte-identical to 43E7HQ (293330 bytes, 305:305, md5 e988dfe7992a8d2eecea72c24896de05) but ships mode 0775 not 0664 — the single adaptation vs switch-home-43e7hq.sh (chmod 0664 -> 0775 in install and rollback). Lane 3 native Home verified (component swap), then Lane 4 DirectFB C++/GLES standalone launcher (own build on the v4.1 stack) installed and cold-boot persistent: supervisor takes over hisenseUI, Home/Input/HDMI/AirPlay/stock TV Settings reachable, returns to stock on failure, disable and uninstall. transport_protocol not confirmed (SSDP on :18400 and :3366 empty, as 43E7HQ); browser UA not re-read (family Chromium 111 odin armv7l); build_date is the P0930 family date. OTA blocked at the network layer; no DRM circumvention; reversible. See docs/models/75A61GEVS/V0000.09.09A.P0930/.",
+        "native_home": "working",
+        "devtools_forge": "untested",
+        "directfb": "working"
+      },
+      "capability_detail": {
+        "root": "Stock rc.local runs /var/local/otaTest.sh as uid 0 (hook log Uid: 0 0 0 0, CapEff 0000003fffffffff); hook planted via a browser file-bridge ../ write into /var/local (ext4, rw, no noexec). SELinux Permissive. Persists across a mains pull (~30 s) and a software reboot. Payload and write sequence withheld; teardown in MODDING.md.",
+        "native_home": "Lane 3: component swap in the stock app.js (byte-identical to 43E7HQ, mode 0775), rendered and launched apps, returned with Home.",
+        "launcher": "RemoteNow pairing (lane 1) working; the TV is driven over MQTT. Lane 3 and Lane 4 both run on this unit.",
+        "pairing": "RemoteNow PIN pairing with the 2024 app certificate, profile modern; paired and controlled over MQTT.",
+        "directfb": "Lane 4: own DirectFB C++/GLES standalone launcher on the v4.1 stack installed via install-standalone.py over root SSH; first frame drawn, inputs/HDMI/AirPlay and stock TV Settings reachable, cold-boot persistent, falls back to stock hisenseUI on failure."
+      }
     }
   ]
 }
