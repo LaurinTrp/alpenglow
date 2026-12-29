@@ -81,5 +81,17 @@ sharing findings.
 **[Report your TV by pull request](CONTRIBUTING.md)** with docs and JSON only.
 Please reserve issues for bugs and feature requests.
 
+### Built with alvidaa
+
+Community research and third-party projects built on top of alvidaa:
+
+- **[vidaa-tv-spyware](https://github.com/gwerneckp/vidaa-tv-spyware)** by [@gwerneckp](https://github.com/gwerneckp) — deep dive into Hisense VIDAA background telemetry (`HamService` / Nexxen audio ACR fingerprinting across HDMI & TV inputs, mic pipeline, usage logs) and how to turn each one off.
+- **[hisense-vidaa-clean-home](https://github.com/nineodernein/hisense-vidaa-clean-home)** by [@nineodernein](https://github.com/nineodernein) — custom VIDAA home screen with a native app dock, animated wallpapers, and focused DNS ad blocking (with firmware checks and rollback).
+- **[vidaa-glass](https://github.com/Piioni/vidaa-glass)** by [@Piioni](https://github.com/Piioni) — glass-dock native launcher (built on Free My TV) with rotating wallpapers, live input signal dots, and automatic HDMI switching when a console powers on.
+- **[vidaa-hdhr](https://github.com/rtype-cpu/vidaa-hdhr)**, **[vidaa-retro](https://github.com/rtype-cpu/vidaa-retro)**, & **[sdl2-vidaa](https://github.com/rtype-cpu/sdl2-vidaa)** by [@rtype-cpu](https://github.com/rtype-cpu) — HDHomeRun Live TV, native retro gaming, and SDL2 video/audio drivers for rooted VIDAA TVs.
+- **[vidaa-clean-home-plus](https://github.com/rawnav/vidaa-clean-home-plus)** by [@rawnav](https://github.com/rawnav) — ad-free home screen with cross-app continue-watching and a typing phone remote.
+
+Built something open-source on alvidaa? Open a PR to add it here.
+
 See [maintainers, contributors and prior work](CONTRIBUTORS.md) for the people
 and projects behind alvidaa. Released under the [MIT license](LICENSE).
