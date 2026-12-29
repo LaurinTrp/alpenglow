@@ -5,7 +5,7 @@ and clock on the home screen without sponsored tiles or recommendations.
 
 ![alvidaa running on a Hisense VIDAA TV with a fjord backdrop, input cards and clock](docs/img/launcher-home.png)
 
-[Check compatibility](docs/research/TESTED-MODELS.md) ·
+[Compatibility Explorer](https://carteakey.github.io/alvidaa/docs/compatibility.html) ·
 [Latest release](https://github.com/carteakey/alvidaa/releases/latest) ·
 [Documentation](https://carteakey.github.io/alvidaa/) ·
 [Security](SECURITY.md)

@@ -27,12 +27,22 @@ Show trial limits wherever the matrix is rendered.
    in [CONTRIBUTORS.md](../../CONTRIBUTORS.md), including people whose work
    does not appear in firmware reports.
 
-## Later options
+## Phase 4 · Compatibility Explorer
 
-A compatibility explorer could filter the existing inventory by model and
-firmware, show External Launcher, Native Launcher, Legacy Native Home and root
-independently, and expand the evidence behind each result. Link exact guides
-where available. Homebrew needs its own evidence before it can be a filter.
+The [explorer](../compatibility.md) renders the inventory at site build time.
+The model, firmware, region, chipset and VIDAA version are searchable.
+Filters for External Launcher, Native Launcher, Legacy Native Home and root
+combine independently. Expand a report to read its recorded evidence.
+A grouped result applies to the report as a whole. Check the individual
+observations before assuming that every TV in the group was tested.
+
+Guide links require a model token and matching firmware directory. The
+short firmware form can match the same build prefixed with `V0000.`.
+For a verified naming exception, add an explicit `guide_aliases` list to
+the inventory row. Never infer support from another model with the same
+firmware. Homebrew needs independent evidence before it can be a filter.
+
+## Later options
 
 Keep paths stable. Launcher filenames are installed URLs. DirectFB and CI
 depend on shared assets and safety rules in `tools/launcher-host/`. Leave

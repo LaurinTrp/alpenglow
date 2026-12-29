@@ -2,7 +2,7 @@
 
 ## Choose a launcher
 
-Check the [compatibility table](research/TESTED-MODELS.md) for your exact
+Use the [Compatibility Explorer](compatibility.md) or [full table](research/TESTED-MODELS.md) to find your exact
 model and firmware. Read [security and recovery precautions](../SECURITY.md)
 before making changes.
 
