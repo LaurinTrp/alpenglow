@@ -1091,6 +1091,21 @@ class InstallStandaloneTests(unittest.TestCase):
         self.assertEqual(tv.calls, ['restore', 'start', 'restore', 'start'])
         self.assertTrue(tv.running)
 
+    def test_update_restores_the_previous_version_when_home_keeps_crashing(self) -> None:
+        tv, install, update = self._update_fixture()
+        before, start = self._tree(), tv.start_launcher
+
+        def crash_loop(install_dir):
+            start(install_dir)
+            if tv.read_bytes(f'{install}/bin/alvidaa-ui') == b'\x7fELF-mock-ui-v2':
+                tv.log += b'{"stage":"launcher-restart"}\n'
+
+        with patch.object(tv, 'start_launcher', side_effect=crash_loop):
+            res = update()
+        self.assertEqual((res['ok'], res['rolledBack']), (False, True))
+        self.assertIn('stopped just after starting', res['reason'])
+        self.assertEqual(self._tree(), before)
+
     def test_interrupted_update_keeps_the_good_copy_and_stays_enabled(self) -> None:
         tv, install, update = self._update_fixture(broken=b'\x7fELF-mock-ui-v2')
         before = self._tree()

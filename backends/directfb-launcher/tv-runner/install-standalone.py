@@ -527,6 +527,10 @@ BUNDLE_MAX_BYTES = 128 * 1024 * 1024
 DEFAULT_BUNDLE_PATH = ROOT / 'firmware/directfb-launcher/alvidaa-directfb-armv7.tar.gz'
 
 
+def release_key_files() -> list[Path]:
+    return sorted(RELEASE_KEYS_DIR.glob('*.pub'))
+
+
 def package_bundle(ui_dir: Path, supervisor_dir: Path, assets_dir: Path, output_path: Path) -> dict:
     """Package verified ARMv7 UI, supervisor, and compressed assets into a portable .tar.gz bundle."""
     ui = verify_build_candidate(ui_dir, 'native-replacement-fmtv')
@@ -538,6 +542,9 @@ def package_bundle(ui_dir: Path, supervisor_dir: Path, assets_dir: Path, output_
         ('ui/build.json', (ui_dir / 'build.json').read_bytes(), 0o644),
         ('supervisor/alvidaa-supervisor', sup['binary'].read_bytes(), 0o755),
         ('supervisor/build.json', (supervisor_dir / 'build.json').read_bytes(), 0o644),
+        # For the on-TV update, which has no checkout. Under supervisor/ because older installers accept no new top folder.
+        ('supervisor/boot.sh', BOOT_SCRIPT_SRC.read_bytes(), 0o755),
+        *((f'supervisor/release-keys/{key.name}', key.read_bytes(), 0o644) for key in release_key_files()),
     ]
     for a in assets:
         data = Path(a['src']).read_bytes()
@@ -2518,6 +2525,11 @@ def build_install_plan(install_dir: str, ui_dir: Path, supervisor_dir: Path, ass
         {'tvPath': guard.assert_allowed(f'{install_dir}/boot.sh'), 'src': BOOT_SCRIPT_SRC, 'mode': 0o755, 'bytes': len(boot_bytes), 'sha256': sha256_bytes(boot_bytes)},
     ]
 
+    for key in release_key_files():  # What the on-TV update trusts.
+        data = key.read_bytes()
+        planned_files.append({'tvPath': guard.assert_allowed(f'{install_dir}/release-keys/{key.name}'), 'data': data,
+                              'mode': 0o644, 'bytes': len(data), 'sha256': sha256_bytes(data)})
+
     profile_meta = None
     ui_uid = 311
     if model_profile is not None:
@@ -2559,6 +2571,7 @@ def build_install_plan(install_dir: str, ui_dir: Path, supervisor_dir: Path, ass
         {'tvPath': guard.assert_allowed(install_dir), 'mode': 0o755, 'owner': '0:0'},
         {'tvPath': guard.assert_allowed(f'{install_dir}/bin'), 'mode': 0o755, 'owner': '0:0'},
         {'tvPath': guard.assert_allowed(f'{install_dir}/assets'), 'mode': 0o755, 'owner': '0:0'},
+        {'tvPath': guard.assert_allowed(f'{install_dir}/release-keys'), 'mode': 0o755, 'owner': '0:0'},
         {'tvPath': guard.assert_allowed(f'{install_dir}/state'), 'mode': 0o700, 'owner': f'{ui_uid}:{ui_uid}'},
         {'tvPath': guard.assert_allowed(f'{install_dir}/runtime'), 'mode': 0o711, 'owner': '0:0'},
         {'tvPath': guard.assert_allowed(f'{install_dir}/backup'), 'mode': 0o700, 'owner': '0:0'},
@@ -2861,6 +2874,7 @@ def do_upgrade(install_dir: str, ui_dir: Path, supervisor_dir: Path, assets_dir:
     pruned_assets: list[str] = []
     try:
         backend.mkdir(f'{install_dir}/bin', 0o755, '0:0')
+        backend.mkdir(f'{install_dir}/release-keys', 0o755, '0:0')
         core_files = [f for f in plan['files'] if not f['tvPath'].startswith(assets_prefix)]
         for f in core_files:
             data = f['data'] if 'data' in f else Path(f['src']).read_bytes()
@@ -2942,7 +2956,7 @@ def write_release_manifest(archives_dir: Path, tag: str) -> None:
 
 def verify_release_manifest(manifest: bytes, signature: bytes, tag: str) -> dict:
     """Return the manifest if a trusted key signed it for exactly this release."""
-    keys = sorted(RELEASE_KEYS_DIR.glob('*.pub'))
+    keys = release_key_files()
     if not keys:
         raise SystemExit(f'No release keys in {RELEASE_KEYS_DIR}; run `git pull`')
     if not shutil.which('openssl'):
@@ -3015,13 +3029,17 @@ def _start_and_verify(install_dir: str, backend) -> None:
             raise RuntimeError('the launcher failed to start and the TV went back to stock Home')
         return state.get('supervisorRunning') is True
 
+    def new_log() -> bytes:
+        log = backend.read_launcher_log(install_dir)
+        return log[len(before):] if log.startswith(before) else log
+
     deadline = time.monotonic() + LAUNCHER_START_TIMEOUT_S
     while time.monotonic() < deadline:
         alive = running()
-        log = backend.read_launcher_log(install_dir)
-        if alive and b'"stage":"first-frame"' in (log[len(before):] if log.startswith(before) else log):
+        if alive and b'"stage":"first-frame"' in new_log():
             time.sleep(LAUNCHER_SETTLE_S)
-            if running():
+            # The supervisor restarts a crashing Home a few times, so being alive is not enough.
+            if running() and b'"stage":"launcher-restart"' not in new_log():
                 return
             raise RuntimeError('the launcher stopped just after starting')
         time.sleep(1)
