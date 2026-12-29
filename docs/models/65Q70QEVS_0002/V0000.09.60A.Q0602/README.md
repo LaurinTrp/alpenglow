@@ -90,8 +90,7 @@ payload, just a confirmation run:
 - The example hard-codes a 1920x1080 window. Raised to 3840x2160 (this
   unit's native panel resolution) with no other change: `DFBWindowDescription`
   accepted it, the example logged `ready 3840x2160`, and a 10 s run with
-  remote input and ALSA audio worked the same as at 1080p. The DirectFB
-  layer is not fixed to 1080p on this unit.
+  remote input and ALSA audio worked the same as at 1080p. Whether all 4K pixels reach the panel (rather than being scaled or clipped) was not checked.
 
 ## Not attempted on this unit
 
