@@ -20,6 +20,16 @@ class CompatibilityTests(unittest.TestCase):
         self.assertEqual(match({"model": "TV2", "guide_aliases": ["TV1"], "id": "V0010.09.Q01"}, pages),
                          [("TV1", "models/TV1/V0010.09.Q01/index.html")])
 
+    def test_full_firmware_search_without_a_guide(self):
+        def search_text(firmware):
+            build = {"model": "55A60LEVS", "id": firmware, "capabilities": {}}
+            html = site["render_explorer"]([build], {})
+            return html.split('data-search="')[1].split('"')[0]
+
+        full = "V0000.09.60V.Q0612"
+        self.assertIn(full, search_text("09.60V.Q0612 (2026-07 EU_A)"))
+        self.assertNotIn(full, search_text("V0010.09.60V.Q0612"))
+
     def test_legacy_and_trial_do_not_imply_external_support(self):
         build = {
             "model": "TV1; TV2",

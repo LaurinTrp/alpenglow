@@ -37,7 +37,8 @@
       history.replaceState(null, "", url);
     }
   }
-  form.addEventListener("input", filter);
+  form.elements.q.addEventListener("input", filter);
+  form.addEventListener("change", filter);
   form.addEventListener("submit", event => event.preventDefault());
   form.addEventListener("reset", () => setTimeout(filter, 0));
   form.hidden = false;

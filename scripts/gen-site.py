@@ -1132,10 +1132,15 @@ def build_sidebar_model(pages: dict) -> tuple[list, list]:
     return sections, order
 
 
+def firmware_ids(build: dict) -> list[str]:
+    """Only an unprefixed build can also match the V0000 form."""
+    firmware = build["id"].split()[0]
+    return [firmware] if firmware.startswith("V") else [firmware, "V0000." + firmware]
+
+
 def matching_guides(build: dict, pages: dict) -> list[tuple[str, str]]:
     """Require a whole model token and the matching firmware, including its variant."""
-    firmware = build["id"].split()[0]
-    versions = [firmware] if firmware.startswith("V") else [firmware, "V0000." + firmware]
+    versions = firmware_ids(build)
     aliases = build.get("guide_aliases", [])
     models = re.findall(r"\w+", build["model"]) + aliases
     matches = []
@@ -1143,11 +1148,11 @@ def matching_guides(build: dict, pages: dict) -> list[tuple[str, str]]:
         for version in versions:
             path = f"docs/models/{model}/{version}/README.md"
             if path in pages:
-                matches.append((model, os.path.relpath(pages[path], "docs")))
+                matches.append((model, os.path.relpath(pages[path], "docs").replace(os.sep, "/")))
                 break
         else:
             if model in aliases:
-                raise ValueError(f"No guide for alias {model} on {firmware}")
+                raise ValueError(f"No guide for alias {model} on {versions[0]}")
     return matches
 
 
@@ -1170,7 +1175,7 @@ def render_explorer(builds: list, pages: dict) -> str:
                            for model, url in guides)
         fields = [f.get(k, "") for k in ("model", "id", "region", "soc", "vidaa_os")]
         fields.extend(model for model, _ in guides)
-        fields.extend(Path(url).parent.name for _, url in guides)
+        fields.extend(firmware_ids(f)[1:])
         search = escape(" ".join(fields))
         badges, evidence = [], []
         for key, label in CAPABILITIES.items():
