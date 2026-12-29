@@ -301,6 +301,7 @@
     {
       "id": "09.60W.Q0612",
       "model": "43E7DS (43Q60SEVS_02, serial type 43E7SE)",
+      "guide_aliases": ["43Q60SEVS"],
       "region": "EU_A (DEU); EU_A (ITA)",
       "soc": "MTK9603",
       "vidaa_os": "U09.60",

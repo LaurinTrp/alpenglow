@@ -86,6 +86,7 @@ PY
 step "5/10 docs site (needs: pip install markdown)"
 if python3 -c "import markdown" 2>/dev/null; then
   python3 scripts/gen-site.py --check || fail=1
+  python3 scripts/test_compatibility.py || fail=1
 else
   echo "   skipped — python3 -m pip install markdown"
 fi

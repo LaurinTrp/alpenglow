@@ -1,5 +1,6 @@
 # Tested models & how to report yours
 
+[Search and filter reports](../compatibility.md) or browse the table below.
 Match the **model and full firmware string** in the table, then check the
 [model guide](../models/README.md) and the evidence below before installing.
 A missing row means we lack a report for that build.

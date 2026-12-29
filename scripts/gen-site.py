@@ -32,6 +32,15 @@ ROOT = Path(__file__).resolve().parent.parent
 REPO = "https://github.com/carteakey/alvidaa"
 BRANCH = "main"
 
+EXPLORER = "docs/compatibility.md"
+CAPABILITIES = {
+    "launcher": "External Launcher",
+    "directfb": "Native Launcher",
+    "native_home": "Legacy Native Home",
+    "root": "Root",
+}
+
+
 ROOT_PAGES = ["README.md", "CONTRIBUTING.md", "CONTRIBUTORS.md", "AGENTS.md", "SECURITY.md", "TODO.md"]
 SCAN_DIRS = ["docs", "tools"]
 SKIP_PARTS = {"fixtures", "node_modules", ".git"}
@@ -45,7 +54,8 @@ CURATED_SECTIONS = [
         True,
         [
             ("Overview", "README.md"),
-            ("Check compatibility", "docs/research/TESTED-MODELS.md"),
+            ("Compatibility Explorer", EXPLORER),
+            ("Full compatibility matrix", "docs/research/TESTED-MODELS.md"),
             ("External Launcher", "docs/launcher/EXTERNAL-LAUNCHER.md"),
             ("Native Launcher", "docs/launcher/NATIVE-LAUNCHER.md"),
             ("Security and recovery", "SECURITY.md"),
@@ -129,6 +139,7 @@ PROJECT_SECTION = (
 )
 
 WIDE_PAGES = {
+    EXPLORER,
     "README.md",
     "docs/models/README.md",
     "docs/research/TESTED-MODELS.md",
@@ -1121,6 +1132,90 @@ def build_sidebar_model(pages: dict) -> tuple[list, list]:
     return sections, order
 
 
+def firmware_ids(build: dict) -> list[str]:
+    """Only an unprefixed build can also match the V0000 form."""
+    firmware = build["id"].split()[0]
+    return [firmware] if firmware.startswith("V") else [firmware, "V0000." + firmware]
+
+
+def matching_guides(build: dict, pages: dict) -> list[tuple[str, str]]:
+    """Require a whole model token and the matching firmware, including its variant."""
+    versions = firmware_ids(build)
+    aliases = build.get("guide_aliases", [])
+    models = re.findall(r"\w+", build["model"]) + aliases
+    matches = []
+    for model in dict.fromkeys(models):
+        for version in versions:
+            path = f"docs/models/{model}/{version}/README.md"
+            if path in pages:
+                matches.append((model, os.path.relpath(pages[path], "docs").replace(os.sep, "/")))
+                break
+        else:
+            if model in aliases:
+                raise ValueError(f"No guide for alias {model} on {versions[0]}")
+    return matches
+
+
+def render_explorer(builds: list, pages: dict) -> str:
+    escape = html_mod.escape
+    filters = []
+    for key, label in CAPABILITIES.items():
+        statuses = {f["capabilities"].get(key, "untested") for f in builds}
+        options = "".join(f'<option value="{escape(v)}">{escape(v.capitalize())}</option>'
+                          for v in sorted(statuses))
+        filters.append(f'<label>{label}<select name="{key}"><option value="">Any status</option>'
+                       f'{options}</select></label>')
+
+    cards = []
+    for f in sorted(builds, key=lambda item: (item["model"] == "?", item["model"], item["id"])):
+        caps = f["capabilities"]
+        detail = f.get("capability_detail", {})
+        guides = matching_guides(f, pages)
+        links = " · ".join(f'<a href="{escape(url)}">{escape(model)} guide</a>'
+                           for model, url in guides)
+        fields = [f.get(k, "") for k in ("model", "id", "region", "soc", "vidaa_os")]
+        fields.extend(model for model, _ in guides)
+        fields.extend(firmware_ids(f)[1:])
+        search = escape(" ".join(fields))
+        badges, evidence = [], []
+        for key, label in CAPABILITIES.items():
+            value = escape(caps.get(key, "untested"))
+            badges.append(f'<span>{label}<b data-cap="{key}" data-status="{value}">{value}</b></span>')
+            if key in detail:
+                evidence.append(f'<dt>{label}</dt><dd>{escape(detail[key])}</dd>')
+        model = escape(f["model"]) if f["model"] != "?" else "Unknown model"
+        group = ""
+        if ";" in re.sub(r"\([^)]*\)", "", f["model"]) or len(guides) > 1:
+            group = '<span class="group-note">Grouped report · Results can differ between models.</span>'
+        evidence_html = '<dl>' + "".join(evidence) + '</dl>' if evidence else '<p>No separate launcher or root observations recorded.</p>'
+        cards.append(f"""
+<details class="build" data-search="{search}">
+  <summary>
+    <span class="identity"><strong>{model}</strong><code>{escape(f["id"])}</code></span>
+    {group}
+    <span class="outcomes">{''.join(badges)}</span>
+  </summary>
+  <div class="observations">
+    <div>{escape(f.get('region', '?'))} · {escape(f.get('soc', '?'))} · VIDAA {escape(f.get('vidaa_os', '?'))}</div>
+    {evidence_html}
+    {links or 'No exact guide linked for this build.'}
+  </div>
+</details>""")
+    return f"""
+<section id="explorer" aria-label="Firmware reports">
+  <form hidden>
+    <label class="lookup">Find your TV
+      <input type="search" name="q" placeholder="Model, firmware, region or chipset" autocomplete="off">
+    </label>
+    {''.join(filters)}
+    <div class="result-line"><output aria-live="polite"></output><button type="reset">Clear filters</button></div>
+  </form>
+  <p hidden id="no-results">No matching reports. Try a shorter model name or clear a filter.
+    <a href="../CONTRIBUTING.html#report-your-tv">Report your TV</a></p>
+  {''.join(cards)}
+</section>"""
+
+
 def load_inventory_stats() -> dict:
     inv_path = ROOT / "docs/research/inventory.json"
     if not inv_path.exists():
@@ -1160,7 +1255,7 @@ def topnav_bucket(rel: str) -> str:
         return "overview"
     if rel.startswith("docs/launcher/") or rel.startswith("tools/launcher-host/"):
         return "launcher"
-    if rel.startswith("docs/models/"):
+    if rel in (EXPLORER, "docs/research/TESTED-MODELS.md") or rel.startswith("docs/models/"):
         return "models"
     if rel.startswith("docs/research/") or rel == "docs/project/HACK-YOUR-OWN.md":
         return "research"
@@ -1237,9 +1332,9 @@ def render_home_hero(stats: dict) -> str:
       <div class="path-card-title">Model &amp; Root Guides</div>
       <div class="path-card-desc">Match your exact model and firmware string across {stats['guides']} model guides.</div>
     </a>
-    <a class="path-card" href="docs/research/TESTED-MODELS.html">
+    <a class="path-card" href="docs/compatibility.html">
       <div class="path-card-kicker">Compatibility</div>
-      <div class="path-card-title">Tested Models Matrix</div>
+      <div class="path-card-title">Compatibility Explorer</div>
       <div class="path-card-desc">Filter all {stats['builds']} reported VIDAA builds by SoC, firmware, and status.</div>
     </a>
     <a class="path-card" href="SECURITY.html">
@@ -1385,6 +1480,8 @@ def render(
         extension_configs={"toc": {"slugify": slugger(), "permalink": False}},
     )
     body = md.convert(text)
+    if page_rel == "README.md":
+        body = body.replace("https://carteakey.github.io/alvidaa/docs/compatibility.html", EXPLORER)
     body = rewrite_links(body, page_rel, pages, asset_set)
     body, toc_items = enhance_html(body)
 
@@ -1400,8 +1497,8 @@ def render(
     topnav_items = [
         ("overview", "Overview", "README.md"),
         ("launcher", "Launcher", "docs/launcher/LANES.md"),
-        ("models", "Models", "docs/models/README.md"),
-        ("research", "Research", "docs/research/TESTED-MODELS.md"),
+        ("models", "Compatibility", EXPLORER),
+        ("research", "Research", "docs/research/EXPLOITS.md"),
         ("security", "Security", "SECURITY.md"),
     ]
     topnav_parts = []
@@ -1440,7 +1537,7 @@ def render(
         plain_excerpt = plain_excerpt[len(page_title):].strip(" —-:")
     priority = 0
     if page_rel in (
-        "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/DISCLOSURE.md",
+        EXPLORER, "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/DISCLOSURE.md",
         "docs/research/TESTED-MODELS.md", "docs/models/README.md",
         "docs/launcher/EXTERNAL-LAUNCHER.md", "docs/launcher/NATIVE-LAUNCHER.md",
         "tools/homebrew/README.md",
@@ -1460,6 +1557,16 @@ def render(
         "p": priority,
     }
 
+    page_css = page_js = ""
+    if page_rel == EXPLORER:
+        marker = "<!-- COMPATIBILITY_EXPLORER -->"
+        if body.count(marker) != 1:
+            raise ValueError(f"Expected one explorer marker in {EXPLORER}")
+        inventory = json.loads((ROOT / "docs/research/inventory.json").read_text(encoding="utf-8"))
+        body = body.replace(marker, render_explorer(inventory["firmwares"], pages))
+        page_css = (ROOT / "scripts/compatibility.css").read_text(encoding="utf-8")
+        page_js = (ROOT / "scripts/compatibility.js").read_text(encoding="utf-8")
+
     html_doc = f"""<!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8">
@@ -1467,7 +1574,7 @@ def render(
 <meta name="color-scheme" content="light dark">
 <script>try{{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark")document.querySelector('meta[name="color-scheme"]').content=s;}}catch(e){{}}</script>
 <title>{html_mod.escape(doc_title)}</title>
-<style>{CSS}</style>
+<style>{CSS}{page_css}</style>
 </head><body data-root="{up}">
 
 <header class="topbar">
@@ -1532,7 +1639,7 @@ def render(
   </div>
 </dialog>
 
-<script>{JS}</script>
+<script>{JS}{page_js}</script>
 </body></html>
 """
     return html_doc, search_entry
