@@ -40,7 +40,8 @@ docker compose --profile setup run --rm pair
 docker compose up -d
 ```
 
-Check container health with `docker compose --profile setup run --rm doctor`.
+Check the running container with
+`docker compose exec alvidaa python3 server/setup.py doctor`.
 Stop the container anytime with `docker compose down`.
 
 ## Manual Python setup
