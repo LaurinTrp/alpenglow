@@ -62,17 +62,18 @@ def attribution(f):
 
 def tested_models_table(fw):
     """Full matrix for TESTED-MODELS.md, where there is room to read it."""
-    cols = "| Model | Region | SoC | VIDAA OS | Firmware | `transport_protocol` | Browser | External Launcher | Native Launcher (DirectFB) | Root chain | Tested by |"
-    sep = "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
+    cols = "| Model | Region | SoC | VIDAA OS | Firmware | `transport_protocol` | Browser | External Launcher | Native Launcher (DirectFB) | Legacy Native Home | Root chain | Tested by |"
+    sep = "|" + " --- |" * (cols.count("|") - 1)
     rows = [
         "| {model} | {region} | {soc} | {vidaa_os} | {id} | {tp} | {browser} | "
-        "{launcher} | {directfb} | {root} | {by} |".format(
+        "{launcher} | {directfb} | {native_home} | {root} | {by} |".format(
             model=esc(f["model"]), region=esc(f.get("region", "?")),
             soc=esc(f["soc"]), vidaa_os=esc(f.get("vidaa_os", "?")),
             id=esc(f["id"]), tp=esc(f.get("transport_protocol", "?")),
             browser=esc(f.get("browser", "?")),
             launcher=f["capabilities"].get("launcher", "untested"),
             directfb=f["capabilities"].get("directfb", "untested"),
+            native_home=f["capabilities"].get("native_home", "untested"),
             root=f["capabilities"].get("root", "untested"),
             by=attribution(f))
         for f in fw

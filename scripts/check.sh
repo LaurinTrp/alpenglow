@@ -250,6 +250,8 @@ for f in inv.get("firmwares", []):
     if not isinstance(detail, dict):
         bad.append(f"   FAIL {row}: capability_detail must be an object")
         continue
+    if f.get("capabilities", {}).get("launcher") == "working" and "launcher" not in detail:
+        bad.append(f"   FAIL {row}: describe the external LAN host test in capability_detail.launcher")
     for cap, text in detail.items():
         if cap not in legend:
             bad.append(f"   FAIL {row}: capability_detail key {cap!r} is not in the legend")

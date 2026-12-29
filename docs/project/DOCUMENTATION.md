@@ -9,8 +9,9 @@ and the site built by `scripts/gen-site.py`.
 
 First correct claims that affect installation decisions. The 55A6NV procedure
 has evidence for one configuration. A firmware prefix alone cannot establish
-support. The 100U7SAU External Launcher result and Native Launcher trial are
-separate observations. Show trial limits wherever the matrix is rendered.
+support. The 100U7SAU report covers the On-TV Bridge, Legacy Native Home
+and a Native Launcher trial. The External Launcher remains untested.
+Show trial limits wherever the matrix is rendered.
 
 1. **Homepage and setup.** Keep the screenshot, generated build and guide
    counts, read-only check, two setup choices, safety guidance and reporting

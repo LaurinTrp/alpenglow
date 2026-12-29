@@ -64,6 +64,23 @@ See the full live list on [GitHub Contributors](https://github.com/carteakey/alv
 
 ---
 
+## Additional model reporters
+
+[@SayanthD](https://github.com/SayanthD),
+[@crazz](https://github.com/crazz),
+[@Bakanda07](https://github.com/Bakanda07),
+[@SiMo3373](https://github.com/SiMo3373),
+[@SGNight](https://github.com/SGNight),
+[@JavToscano](https://github.com/JavToscano),
+[@GabrielRoc](https://github.com/GabrielRoc),
+[@elshorbagy38](https://github.com/elshorbagy38),
+[@Eisenfisch](https://github.com/Eisenfisch),
+[@fernandesyuri33](https://github.com/fernandesyuri33),
+[@krisstakos](https://github.com/krisstakos),
+[@MacRib](https://github.com/MacRib).
+
+See the [compatibility table](docs/research/TESTED-MODELS.md) for all reports and their authors.
+
 ## Acknowledgements
 
 - **Prior art:** Inspired by [dumbtv](https://github.com/humblemuzzu/dumbtv) and [CleanMyTV](https://github.com/wingedpanther/cleanmytv) on Android/Fire TV ([comparison](docs/launcher/EXISTING-LAUNCHERS.md)). Built on the shoulders of [Bananamafia's hisensehax](https://bananamafia.dev/post/hisensehax/), [d3nd3/Hisense-mqtt-keyfiles](https://github.com/d3nd3/Hisense-mqtt-keyfiles), [Krazy998/mqtt-hisensetv](https://github.com/Krazy998/mqtt-hisensetv), [stevene1919/hisense_vidaa](https://github.com/stevene1919/hisense_vidaa), and [Zfinix/vidaa-launcher](https://github.com/Zfinix/vidaa-launcher) (mechanism reference only — independent implementation).

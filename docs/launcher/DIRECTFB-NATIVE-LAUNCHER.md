@@ -4,12 +4,9 @@
 **Applies to** · DirectFB on supported rooted TVs<br>
 **Recovery** · [Restore stock Home](NATIVE-LAUNCHER.md#restore-stock-home)
 
-Start with the [Native Launcher setup guide](NATIVE-LAUNCHER.md). Live testing covers
-**55A7KAU** (`V0000.09.09O.P1015`, MTK9602, AU — RAM trial, watchdog recovery,
-cold boot, app launch/return, short and deep STR standby, uninstall, Group 2
-remote hotkeys, native scalar/Bluetooth settings, and stock Settings escape hatch
-+ Home return), **50A51HUV** (`09.01O.P0813`, MTK9602, NA/SA), and **100U7SAU**
-(`V02.09.50U.Q0311`, MTK9655 `SystemUI` `trial`).
+Start with the [Native Launcher setup guide](NATIVE-LAUNCHER.md).
+Check the [Native Launcher column](../research/TESTED-MODELS.md) for current
+results by model and firmware, including trial limits and blocked builds.
 
 ## Why a DirectFB backend?
 

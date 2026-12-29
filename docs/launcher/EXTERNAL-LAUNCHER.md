@@ -19,11 +19,22 @@ cd alvidaa
 mkdir -p server/keys
 ```
 
-For modern TVs, follow the [certificate conversion notes](../models/50A51HUV/09.01O.P0813/findings/01-mqtt-bridge.md)
-for the official VIDAA Smart TV Android app. Place the resulting files in
-`server/keys/vidaa_cert.pem` and `server/keys/vidaa_key.pem`. The repository
-doesn't include these files. Keep the original keystore in the same private
-directory.
+For modern TVs, place the official VIDAA Smart TV Android app's
+`client_mobile_android.p12` in `server/keys/`. See the
+[certificate notes](../models/50A51HUV/09.01O.P0813/findings/01-mqtt-bridge.md)
+for the file location and import password. Run both commands from the
+repository root with OpenSSL 3. Enter the import password at each prompt.
+
+```sh
+umask 077
+openssl pkcs12 -legacy -in server/keys/client_mobile_android.p12 \
+  -clcerts -nokeys -out server/keys/vidaa_cert.pem
+openssl pkcs12 -legacy -in server/keys/client_mobile_android.p12 \
+  -nocerts -nodes -out server/keys/vidaa_key.pem
+```
+
+Keep the keystore, certificate and unencrypted private key in `server/keys/`.
+The repository does not include them.
 
 ## Pair and start the server
 

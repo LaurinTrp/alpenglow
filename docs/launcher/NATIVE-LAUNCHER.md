@@ -12,7 +12,9 @@ the [External Launcher](EXTERNAL-LAUNCHER.md).
 1. Match your full model and firmware in the [Native Launcher column](../research/TESTED-MODELS.md).
    Read the [model guide](../models/README.md) and [OTA precautions](../../SECURITY.md).
 2. Check that you have a working recovery connection and know whether the
-   profile restores stock Home in place or requires a reboot.
+   profile restores stock Home in place or requires a reboot. For SSH, use
+   your configured port. Common defaults are `2222` for `otaTest` and `8008`
+   for `re_sshd`.
 3. **Stop at trial on 100U7SAU with V02.09.50U.Q0311.** A temporary run and
    reboot recovery were observed. Persistent startup remains unverified.
 

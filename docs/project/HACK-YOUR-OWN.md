@@ -27,7 +27,7 @@ Point the agent at the repo and start here:
 > descriptor fields, and the RemoteNow MQTT port. Tell me my
 > transport_protocol, firmware version, and SoC."
 
-Add your row to the [README tested-models
+Add your row to the [tested-models
 matrix](../research/TESTED-MODELS.md) by PR — that table is how the
 next owner knows whether your hardware matches theirs.
 

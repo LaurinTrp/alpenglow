@@ -28,6 +28,10 @@ is what tells the next owner where to dig.
    (not per unit — dedupe same-generation reports by extending
    `tested_by`). Status vocabulary per capability, exactly:
    `working | trial | partial | gated | closed | open | armed | achieved | blocked | untested | n-a`.
+   Reserve `launcher` for the External Launcher (Lane 1). A working result
+   requires a LAN-hosted launcher observation in `capability_detail.launcher`.
+   Pairing, test page delivery and the On-TV Bridge alone do not qualify.
+   Record Legacy Native Home under `native_home` and Native Launcher under `directfb`.
    Use `trial` for a temporary run without verified persistent installation.
    Use `partial` for incomplete functionality and describe the limits in
    `capability_detail`. **One token per capability — never prose.** The measurement behind a token

@@ -73,11 +73,8 @@ Lane 4 ([DIRECTFB-NATIVE-LAUNCHER.md](DIRECTFB-NATIVE-LAUNCHER.md),
   cross-compiler is needed. `install-standalone.py` auto-probes the TV over SSH
   and runs a zero-write RAM `trial` before a 1-command persistent `install`
   (installing under `/APPS/alvidaa/directfb`).
-- **Multi-SoC hardware coverage:** Tracked in the dedicated `DirectFB` column of
-  [inventory.json](../research/inventory.json) / [TESTED-MODELS.md](../research/TESTED-MODELS.md).
-  Live-verified on **55A7KAU** (`V0000.09.09O.P1015`, MTK9602), **50A51HUV**
-  (`09.01O.P0813`, MTK9602, NA/SA), and **100U7SAU** (`V02.09.50U.Q0311`,
-  MTK9655 `SystemUI` via `auto-systemui` `trial`).
+- **Hardware coverage** · See the [Native Launcher column](../research/TESTED-MODELS.md)
+  for results by model and firmware. Check the details for trial limitations.
 - **Native `app.json` sideloading & Homebrew unification:** Launches ARMv7
   native binaries (`runAs: "ui"` with DirectFB + ALSA permissions, or `"root"`)
   as `native_<id>` tiles directly from the Apps grid, unifying with the

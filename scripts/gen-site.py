@@ -1136,8 +1136,11 @@ def load_inventory_stats() -> dict:
 
 
 def section_for_page(rel: str) -> str:
-    if rel in ("README.md", "SECURITY.md", "docs/DISCLOSURE.md", "CONTRIBUTING.md"):
-        return "Getting Started"
+    for title, _, links, groups in CURATED_SECTIONS + [PROJECT_SECTION]:
+        if any(path == rel for _, path in links):
+            return title
+        if any(path == rel for _, items in groups for _, path in items):
+            return title
     if rel.startswith("docs/launcher/") or rel.startswith("tools/launcher-host/"):
         return "Launcher"
     if rel.startswith("docs/models/"):
@@ -1204,7 +1207,7 @@ def render_breadcrumbs(rel: str, pages: dict, url: str) -> str:
     elif parts[0] == "tools":
         crumbs.append(link("Tools", "tools/README.md"))
         if len(parts) >= 2 and parts[1] == "launcher-host":
-            crumbs.append(link("Native Home", "tools/launcher-host/IMPLEMENTATIONS.md"))
+            crumbs.append(link("Legacy Native Home", "tools/launcher-host/IMPLEMENTATIONS.md"))
         crumbs.append(f"<span>{html_mod.escape(title_of(rel))}</span>")
     else:
         crumbs.append(f"<span>{html_mod.escape(title_of(rel))}</span>")
@@ -1436,7 +1439,12 @@ def render(
     if plain_excerpt.lower().startswith(page_title.lower()):
         plain_excerpt = plain_excerpt[len(page_title):].strip(" —-:")
     priority = 0
-    if page_rel in ("README.md", "docs/research/TESTED-MODELS.md", "docs/models/README.md", "docs/launcher/LANES.md", "SECURITY.md", "docs/DISCLOSURE.md"):
+    if page_rel in (
+        "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/DISCLOSURE.md",
+        "docs/research/TESTED-MODELS.md", "docs/models/README.md",
+        "docs/launcher/EXTERNAL-LAUNCHER.md", "docs/launcher/NATIVE-LAUNCHER.md",
+        "tools/homebrew/README.md",
+    ):
         priority = 6
     elif page_rel.startswith("docs/models/") and page_rel.endswith("/README.md"):
         priority = 4
