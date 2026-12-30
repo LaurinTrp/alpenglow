@@ -51,7 +51,7 @@
     "#alvch #date{font-size:24px;color:#ced1d8;margin-top:4px;}",
     "#alvch .page{position:absolute;left:0;right:0;top:0;bottom:0;display:none;}",
     "#alvch .page.on{display:block;}",
-    "#alvch #dockwrap{position:absolute;left:0;right:0;top:690px;height:300px;overflow:hidden;}",
+    "#alvch #dockwrap{position:absolute;left:0;right:0;top:690px;height:300px;overflow:visible;}",
     "#alvch #dock{position:absolute;left:96px;top:24px;transition:transform .14s cubic-bezier(.2,.8,.2,1);}",
     "#alvch .fade{position:absolute;top:0;bottom:0;width:96px;pointer-events:none;z-index:2;}",
     "#alvch #fadeL{left:0;background:linear-gradient(90deg,rgba(0,0,0,.85),rgba(0,0,0,0));}",
@@ -63,8 +63,14 @@
     "#alvch .tile .lbl{margin-top:18px;font-size:24px;color:#ced1d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .12s;}",
     "#alvch .tile.focus .ico{transform:scale(1.09);box-shadow:0 0 0 5px #f7f8fa,0 18px 40px rgba(0,0,0,.6);}",
     "#alvch .tile.focus .lbl{opacity:1;color:#f7f8fa;}",
-    "#alvch .tile.moving .ico{box-shadow:0 0 0 5px #f7f8fa,0 0 0 11px rgba(120,170,255,.65);}",
-    "#alvch .tile.moving .lbl{opacity:1;}",
+    "#alvch .tile.moving .ico{transform:scale(1.09);box-shadow:0 0 0 5px #f7f8fa,0 0 0 11px rgba(120,170,255,.65);}",
+    "#alvch .tile.moving .lbl{opacity:0;}",
+    "#alvch .mv-move{position:absolute;left:0;top:-48px;width:180px;text-align:center;color:#f2f5ff;font-size:26px;line-height:1;text-shadow:0 2px 10px rgba(0,0,0,.75);pointer-events:none;}",
+    "#alvch .mv-del{position:absolute;left:0;top:190px;width:180px;display:flex;flex-direction:column;align-items:center;gap:4px;color:#ff7d7d;text-shadow:0 2px 10px rgba(0,0,0,.75);pointer-events:none;}",
+    "#alvch .mv-del .can{width:24px;height:25px;border:2.5px solid currentColor;border-top:none;border-radius:0 0 6px 6px;position:relative;margin-top:9px;}",
+    "#alvch .mv-del .can .lid{position:absolute;left:-6px;right:-6px;top:-7px;height:3px;background:currentColor;border-radius:2px;}",
+    "#alvch .mv-del .can .hdl{position:absolute;left:7px;right:7px;top:-12px;height:5px;border:2.5px solid currentColor;border-bottom:none;border-radius:3px 3px 0 0;}",
+    "#alvch .mv-del .arw{font-size:26px;line-height:1;}",
     "#alvch #dockhint{position:absolute;left:0;right:0;text-align:center;top:1036px;font-size:20px;color:rgba(206,209,216,.72);}",
     "#alvch #allbtn{position:absolute;left:834px;top:956px;width:244px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0 14px;border-radius:26px;color:#ced1d8;background:rgba(25,28,34,.72);border:2px solid rgba(255,255,255,.14);}",
     "#alvch #allbtn .chev{width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-top:13px solid currentColor;margin-bottom:4px;}",
@@ -315,6 +321,8 @@
           function beginMove() { var t = dock.children[idx[0]]; if (!t) return;
             FAVS = dockApps().map(function (a) { return a.id; });
             moving = { id: t.dataset.id, original: FAVS.slice() }; t.classList.add("moving");
+            var mv = doc.createElement("div"); mv.className = "mv-move"; mv.textContent = "\u25C0\u00A0\u00A0\u00A0\u25B6"; t.appendChild(mv);
+            var dl = doc.createElement("div"); dl.className = "mv-del"; dl.innerHTML = '<div class="can"><i class="lid"></i><i class="hdl"></i></div><div class="arw">\u25BC</div>'; t.appendChild(dl);
             toast("\u25c0 \u25b6 verschieben \u00b7 \u25bc entfernen \u00b7 OK fertig"); }
           function layoutDock() { for (var k = 0; k < dock.children.length; k++) dock.children[k].style.left = (k * 224) + "px"; }
           function moveBy(dx) { var i = FAVS.indexOf(moving.id), j = i + dx; if (j < 0 || j >= FAVS.length) return;
@@ -322,7 +330,7 @@
             var el = dock.children[i], other = dock.children[j];
             if (dx > 0) dock.insertBefore(other, el); else dock.insertBefore(el, other);
             layoutDock(); idx[0] = j; paint(); }
-          function endMove(commit) { var el = dock.querySelector(".moving"); if (el) el.classList.remove("moving");
+          function endMove(commit) { var el = dock.querySelector(".moving"); if (el) { el.classList.remove("moving"); var m = el.querySelector(".mv-move"), d = el.querySelector(".mv-del"); if (m) el.removeChild(m); if (d) el.removeChild(d); }
             if (commit) { save(SK.favs, FAVS); moving = null; paint(); toast("Startseite gespeichert"); return; }
             FAVS = moving.original; moving = null; renderDock(); }
 
