@@ -1,0 +1,468 @@
+/* alvidaa Clean Home (DE) — native lane-3 port.
+ *
+ * Reuses the external clean-home design + logic, but offline: data comes from
+ * native-platform.js (the vendor SDK), prefs from sdk.storage, wallpapers are
+ * inlined by the builder (self.AlvidaaCleanWalls / self.AlvidaaCleanWallDefault),
+ * icons paint via background-image, and navigation uses the vendor key-down
+ * event. Cobalt-safe: no fetch, no SVG rendering, no network.
+ *
+ * Exposes self.AlvidaaNativeComponent, consumed by native-entry.js.
+ */
+(function (root) {
+  "use strict";
+  var doc = root.document;
+
+  /* ---- vendor icon resolution (mirrors native-alvidaa.js) ---- */
+  function unwrap(v) {
+    if (typeof v !== "string") return "";
+    var m = "iconDownload";
+    if (v.indexOf("data:image") === 0 && v.indexOf(m) >= 0) return v.slice(v.indexOf(m) + m.length);
+    return v;
+  }
+  function allowedIcon(v) {
+    if (!v) return "";
+    if (/^(var\/local\/storeAppIcon\/|file:\/\/\/|\/(?!\/)|data:image\/(png|jpeg|webp);base64,)/i.test(v)) return v;
+    if (/^https:\/\/([a-z0-9-]+\.)*vidaahub\.com\//i.test(v)) return v;
+    return "";
+  }
+  function appIconUrl(app) {
+    var c = [app.img, app.presetImg, app.icon, app.appIcon, app.icon_local_url,
+      app.iconLocalUrl, app.localIcon, app.httpIcon, app.icon_web_url], i, ic = "";
+    for (i = 0; i < c.length && !ic; i++) ic = allowedIcon(unwrap(typeof c[i] === "string" ? c[i] : ""));
+    return ic.indexOf("var/local/storeAppIcon/") === 0 ? "file:///hisenseUI/" + ic : ic;
+  }
+  function cleanName(raw) { return String(raw || "").replace(/\s*[\u25b6\u25ba\u25b8]+\s*$/, "").trim(); }
+  function signalFlag(v) { return v === 1 || v === "1" || v === true || v === "true"; }
+  function signalOf(s) { return !!s && typeof s === "object" && (signalFlag(s.hasSignal) || signalFlag(s.isSignal) || signalFlag(s.has_signal) || signalFlag(s.is_signal) || signalFlag(s.signal)); }
+
+  var CSS = [
+    "#alvch{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden;background:#090e19;",
+    "font-family:Arial,'Helvetica Neue',sans-serif;color:#f7f8fa;}",
+    "#alvch *{margin:0;padding:0;box-sizing:border-box;}",
+    "#alvch #root{position:absolute;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;}",
+    "#alvch #wall{position:absolute;left:0;top:0;width:100%;height:100%;background-position:center;background-size:cover;background-repeat:no-repeat;}",
+    "#alvch #shade{position:absolute;left:0;top:0;width:100%;height:100%;background:linear-gradient(180deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,.05) 32%,rgba(0,0,0,.10) 55%,rgba(0,0,0,.78) 100%);}",
+    "#alvch #tabs{position:absolute;left:96px;top:64px;display:flex;gap:12px;z-index:6;}",
+    "#alvch .tab{font-size:30px;font-weight:700;color:#ced1d8;padding:12px 30px;border-radius:32px;border:2px solid transparent;}",
+    "#alvch .tab.current{color:#f7f8fa;background:rgba(255,255,255,.12);}",
+    "#alvch .tab.focus{color:#0b0e14;background:#f7f8fa;}",
+    "#alvch #clock{position:absolute;right:96px;top:52px;text-align:right;text-shadow:0 2px 10px rgba(0,0,0,.6);z-index:6;}",
+    "#alvch #time{font-size:46px;font-weight:700;letter-spacing:1px;}",
+    "#alvch #date{font-size:24px;color:#ced1d8;margin-top:4px;}",
+    "#alvch .page{position:absolute;left:0;right:0;top:0;bottom:0;display:none;}",
+    "#alvch .page.on{display:block;}",
+    "#alvch #dockwrap{position:absolute;left:0;right:0;top:690px;height:300px;overflow:hidden;}",
+    "#alvch #dock{position:absolute;left:96px;top:24px;transition:transform .14s cubic-bezier(.2,.8,.2,1);}",
+    "#alvch .fade{position:absolute;top:0;bottom:0;width:96px;pointer-events:none;z-index:2;}",
+    "#alvch #fadeL{left:0;background:linear-gradient(90deg,rgba(0,0,0,.85),rgba(0,0,0,0));}",
+    "#alvch #fadeR{right:0;background:linear-gradient(270deg,rgba(0,0,0,.85),rgba(0,0,0,0));}",
+    "#alvch .fade.off{display:none;}",
+    "#alvch .tile{width:180px;flex:none;text-align:center;transition:left .16s cubic-bezier(.2,.8,.2,1);}",
+    "#alvch .tile .ico{position:relative;width:180px;height:180px;border-radius:38px;overflow:hidden;background:#191c22;display:flex;align-items:center;justify-content:center;background-size:cover;background-position:center;box-shadow:0 10px 28px rgba(0,0,0,.45);transition:transform .12s ease-out,box-shadow .12s;}",
+    "#alvch .tile .ico .txt{padding:0 14px;font-size:28px;font-weight:700;line-height:1.15;overflow-wrap:break-word;color:#fff;}",
+    "#alvch .tile .lbl{margin-top:18px;font-size:24px;color:#ced1d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .12s;}",
+    "#alvch .tile.focus .ico{transform:scale(1.09);box-shadow:0 0 0 5px #f7f8fa,0 18px 40px rgba(0,0,0,.6);}",
+    "#alvch .tile.focus .lbl{opacity:1;color:#f7f8fa;}",
+    "#alvch .tile.moving .ico{box-shadow:0 0 0 5px #f7f8fa,0 0 0 11px rgba(120,170,255,.65);}",
+    "#alvch .tile.moving .lbl{opacity:1;}",
+    "#alvch #dockhint{position:absolute;left:0;right:0;text-align:center;top:1036px;font-size:20px;color:rgba(206,209,216,.72);}",
+    "#alvch #allbtn{position:absolute;left:834px;top:956px;width:244px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0 14px;border-radius:26px;color:#ced1d8;background:rgba(25,28,34,.72);border:2px solid rgba(255,255,255,.14);}",
+    "#alvch #allbtn .chev{width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-top:13px solid currentColor;margin-bottom:4px;}",
+    "#alvch #allbtn span{font-size:20px;font-weight:700;letter-spacing:.5px;}",
+    "#alvch #allbtn.focus{background:#f7f8fa;color:#0b0e14;}",
+    "#alvch .grid{position:absolute;left:96px;top:360px;width:1728px;height:560px;}",
+    "#alvch .card{position:absolute;width:336px;height:146px;border-radius:30px;padding:0 34px;display:flex;flex-direction:column;justify-content:center;background:rgba(25,28,34,.72);border:2px solid rgba(255,255,255,.10);transition:transform .12s,background .12s;}",
+    "#alvch .card .t{font-size:30px;font-weight:700;}",
+    "#alvch .card .s{font-size:20px;color:#ced1d8;margin-top:8px;}",
+    "#alvch .card .conn{font-size:21px;color:#4ade80;margin-top:8px;}",
+    "#alvch .card.focus .conn{color:#15803d;}",
+    "#alvch .card.focus{background:#f7f8fa;color:#0b0e14;transform:scale(1.02);border-color:#f7f8fa;}",
+    "#alvch .card.focus .s{color:#3a3f48;}",
+    "#alvch .gridtitle{position:absolute;left:96px;top:340px;font-size:30px;font-weight:700;color:#ced1d8;}",
+    "#alvch #all{position:absolute;left:0;top:0;width:100%;height:100%;background:#060911;display:none;z-index:8;}",
+    "#alvch #all.on{display:block;}",
+    "#alvch #all h1{position:absolute;left:96px;top:64px;font-size:40px;}",
+    "#alvch #allhint{position:absolute;right:96px;top:78px;font-size:22px;color:#ced1d8;}",
+    "#alvch #allscroll{position:absolute;left:0;right:0;top:170px;bottom:0;overflow:hidden;}",
+    "#alvch #allgrid{position:absolute;left:96px;top:20px;width:1728px;height:900px;transition:transform .14s cubic-bezier(.2,.8,.2,1);}",
+    "#alvch #allgrid .tile .lbl{opacity:1;}",
+    "#alvch .tile .star{display:none;position:absolute;right:12px;top:8px;font-size:26px;color:#ffd34d;text-shadow:0 1px 4px rgba(0,0,0,.7);pointer-events:none;}",
+    "#alvch #allgrid .tile.fav .star{display:block;}",
+    "#alvch #toast{position:absolute;left:50%;top:180px;transform:translateX(-50%);background:rgba(10,12,16,.9);border:1px solid rgba(255,255,255,.2);border-radius:18px;padding:16px 34px;font-size:24px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;}",
+    "#alvch #toast.on{opacity:1;}",
+    "#alvch #status{position:absolute;left:96px;top:760px;font-size:28px;color:#ced1d8;}"
+  ].join("");
+
+  var HTML = [
+    '<div id="root">',
+    '<div id="wall"></div><div id="shade"></div>',
+    '<div id="tabs"><div class="tab" data-tab="0">Apps</div><div class="tab" data-tab="1">Eing\u00e4nge</div><div class="tab" data-tab="2">Fernseher</div></div>',
+    '<div id="clock"><div id="time">--:--</div><div id="date"></div></div>',
+    '<section class="page" id="p-apps"><div id="status"></div><div id="dockwrap"><div id="dock"></div><div class="fade off" id="fadeL"></div><div class="fade off" id="fadeR"></div></div><div id="dockhint"></div><div id="allbtn"><div class="chev"></div><span>Alle Apps</span></div></section>',
+    '<section class="page" id="p-inputs"><div class="grid" id="inputs"></div></section>',
+    '<section class="page" id="p-tv"><div class="grid" id="tvmenu"></div></section>',
+    '<section id="all"><h1>Alle Apps</h1><div id="allhint">OK \u00f6ffnen \u00b7 gedr\u00fcckt halten: Favorit \u00b7 Zur\u00fcck schlie\u00dfen</div><div id="allscroll"><div id="allgrid"></div></div></section>',
+    '<div id="toast"></div>',
+    '</div>'
+  ].join("");
+
+  function create(sdk) {
+    return {
+      name: "Launcher",
+      render: function (h) { return h("div", { attrs: { id: "alvch" } }); },
+      mounted: function () {
+        var host = this.$el;
+        try { this._boot(); }
+        catch (e) {
+          try {
+            host.innerHTML = '<div style="position:fixed;left:0;top:0;width:100%;height:100%;' +
+              'background:#200;color:#fff;font:24px monospace;padding:40px;white-space:pre-wrap;z-index:99999">' +
+              'ALVCH ERROR\n' + String((e && (e.stack || e.message)) || e) + '</div>';
+          } catch (e2) {}
+        }
+      },
+      activated: function () { if (this._resume) this._resume(); },
+      deactivated: function () { if (this._pause) this._pause(); },
+      beforeDestroy: function () { if (this._teardown) this._teardown(); },
+      methods: {
+        _boot: function () {
+          var vm = this, host = this.$el;
+          if (!doc.getElementById("alvch-css")) {
+            var st = doc.createElement("style"); st.id = "alvch-css"; st.textContent = CSS; doc.head.appendChild(st);
+          }
+          host.innerHTML = HTML;
+          function gid(id) { return host.querySelector("#" + id); }
+          function qa(sel) { return Array.prototype.slice.call(host.querySelectorAll(sel)); }
+
+          var keys = (sdk && sdk.key && sdk.key.KEYMAP) || {};
+          var K_LEFT = keys.LEFT, K_RIGHT = keys.RIGHT, K_UP = keys.UP, K_DOWN = keys.DOWN,
+            K_OK = keys.ENTER, K_BACK = keys.BACK, K_RETURN = keys.RETURN;
+
+          /* ---- storage via the vendor SDK ---- */
+          function load(k, d) { try { var v = sdk.storage.get(k); v = v == null ? null : JSON.parse(v); return v == null ? d : v; } catch (e) { return d; } }
+          function save(k, v) { try { sdk.storage.set(k, JSON.stringify(v)); } catch (e) {} }
+          var SK = { favs: "cleanhome.favs.v1", wall: "cleanhome.wall.v2" };
+
+          /* ---- wallpaper (inlined data URIs baked by the builder) ---- */
+          var WALLDATA = root.AlvidaaCleanWalls || {};
+          var WALLS = ["auto", "mountain-sunrise", "mountain-midday", "mountain-sunset", "mountain-night", ""]; // stored as an index
+          var WALL_LABELS = { "auto": "Tageszeit", "": "schlicht",
+            "mountain-sunrise":"Berg am Morgen", "mountain-midday":"Berg am Tag", "mountain-sunset":"Berg am Abend", "mountain-night":"Berg bei Nacht" };
+          var wallIdx = load(SK.wall, 0) % WALLS.length, lastWall = null;
+          function timeOfDayWall() { var h = new Date().getHours();
+            if (h >= 6 && h < 11) return "mountain-sunrise"; if (h >= 11 && h < 17) return "mountain-midday";
+            if (h >= 17 && h < 21) return "mountain-sunset"; return "mountain-night"; }
+          function currentWall() { var w = WALLS[wallIdx % WALLS.length]; return w === "auto" ? timeOfDayWall() : w; }
+          function applyWall() { var key = currentWall(); if (key === lastWall) return; lastWall = key;
+            var uri = key && WALLDATA[key]; gid("wall").style.backgroundImage = uri
+              ? 'url("' + uri + '"),linear-gradient(160deg,#090e19,#14233b)' : "linear-gradient(160deg,#090e19,#14233b)"; }
+          function wallName() { var w = WALLS[wallIdx % WALLS.length];
+            return WALL_LABELS.hasOwnProperty(w) ? "Hintergrund: " + WALL_LABELS[w] : "Hintergrundbild " + wallIdx; }
+          function nextWall() { wallIdx = (wallIdx + 1) % WALLS.length; save(SK.wall, wallIdx); applyWall(); toast(wallName()); }
+
+          /* ---- clock ---- */
+          var DAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+          var MONTHS = ["Januar", "Februar", "M\u00e4rz", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+          function pad(n) { return (n < 10 ? "0" : "") + n; }
+          function tick() { var d = new Date(); gid("time").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes());
+            gid("date").textContent = DAYS[d.getDay()] + ", " + d.getDate() + ". " + MONTHS[d.getMonth()]; }
+
+          /* ---- toast ---- */
+          var toastT = null;
+          function toast(msg) { var t = gid("toast"); t.textContent = msg; t.classList.add("on");
+            clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove("on"); }, 2400); }
+
+          /* ---- apps ---- */
+          var PREFER = [/netflix/i, /magenta/i, /prime|amazon/i, /disney/i, /youtube/i, /rtl|tvnow/i, /ard|das erste/i, /zdf/i];
+          var COLORS = [[/magenta|telekom/i, "#dd007f"], [/zdf/i, "#f16b00"], [/ard|das erste/i, "#0646bf"],
+            [/netflix/i, "#141414"], [/youtube/i, "#e62117"], [/prime|amazon/i, "#00a8e1"], [/disney/i, "#0b1f5c"]];
+          var MAX_DOCK = 8;
+          var APPS = [], FAVS = load(SK.favs, null);
+
+          function normalize(rows) { var seen = {}, out = [];
+            (rows || []).forEach(function (r) {
+              if (!r || r.appId == null) return; var id = String(r.appId), name = cleanName(r.appName || r.name);
+              if (!id || !name || seen[id]) return; seen[id] = 1;
+              out.push({ id: id, name: name, icon: appIconUrl(r) }); });
+            return out; }
+          function rank(a) { for (var i = 0; i < PREFER.length; i++) if (PREFER[i].test(a.name)) return i; return 99; }
+          function defaultFavs() { return APPS.slice().sort(function (a, b) { return rank(a) - rank(b); })
+            .filter(function (a) { return rank(a) < 99; }).concat(APPS.filter(function (a) { return rank(a) === 99; }))
+            .slice(0, MAX_DOCK).map(function (a) { return a.id; }); }
+          function byId(id) { for (var i = 0; i < APPS.length; i++) if (APPS[i].id === id) return APPS[i]; return null; }
+          function dockApps() { var ids = (FAVS || defaultFavs()).filter(function (id) { return byId(id); }); return ids.map(byId); }
+          function colorFor(name) { for (var i = 0; i < COLORS.length; i++) if (COLORS[i][0].test(name)) return COLORS[i][1]; return "#191c22"; }
+
+          function makeTile(app) {
+            var t = doc.createElement("div"); t.className = "tile"; t.dataset.id = app.id;
+            var ico = doc.createElement("div"); ico.className = "ico";
+            if (app.icon) { ico.style.backgroundImage = 'url("' + app.icon + '")'; }
+            else { ico.style.background = colorFor(app.name);
+              var s = doc.createElement("div"); s.className = "txt"; s.textContent = app.name;
+              var longest = Math.max.apply(null, app.name.split(/\s+/).map(function (w) { return w.length; }));
+              if (longest > 9) s.style.fontSize = Math.max(17, Math.floor(28 * 9 / longest)) + "px";
+              ico.appendChild(s); }
+            var l = doc.createElement("div"); l.className = "lbl"; l.textContent = app.name;
+            var star = doc.createElement("div"); star.className = "star"; star.textContent = "\u2605"; ico.appendChild(star);
+            t.appendChild(ico); t.appendChild(l); return t;
+          }
+          function setStatus(s) { gid("status").textContent = s; }
+
+          function launch(id) {
+            try { platform.launchApp(id); } catch (e) { toast("Start fehlgeschlagen"); }
+          }
+
+          /* ---- inputs ---- */
+          var SOURCES = [];
+          function renderInputs() {
+            var g = gid("inputs"); g.textContent = "";
+            SOURCES.forEach(function (s) {
+              var name = cleanName(s.name).replace(/^HDMI\s*(\d)$/i, "HDMI $1");
+              var c = card(name, "", {}); c._sourceId = s.rawId;
+              if (s.connected) { var cs = doc.createElement("div"); cs.className = "conn"; cs.textContent = "\u25cf Verbunden"; c.appendChild(cs); }
+              g.appendChild(c); });
+            if (!SOURCES.length) g.appendChild(card("Keine Eing\u00e4nge", "", {}));
+            layoutGrid(g, 4, 408, 150, 32, 32);
+          }
+          function switchSource(rawId, name) {
+            toast("Wechsle zu " + name + " \u2026");
+            try { platform.changeSource(rawId); } catch (e) { toast("Eingang nicht verf\u00fcgbar"); }
+          }
+
+          /* ---- TV menu ---- */
+          var TV_ITEMS = [
+            ["TV-Einstellungen", "Bild, Ton, Netzwerk \u2026", "tvsettings"],
+            ["Alle Apps", "Alle installierten Apps", "all"],
+            ["Startseite anpassen", "Favoriten sortieren", "edit"],
+            ["Hintergrundbild", "N\u00e4chstes Hintergrundbild", "wall"]
+          ];
+          function card(title, sub, data) {
+            var c = doc.createElement("div"); c.className = "card";
+            var t = doc.createElement("div"); t.className = "t"; t.textContent = title; c.appendChild(t);
+            if (sub) { var s = doc.createElement("div"); s.className = "s"; s.textContent = sub; c.appendChild(s); }
+            for (var k in data) c.dataset[k] = data[k]; return c;
+          }
+          function layoutGrid(container, perRow, cw, ch, gx, gy) {
+            var kids = container.children;
+            for (var i = 0; i < kids.length; i++) {
+              kids[i].style.position = "absolute";
+              kids[i].style.left = (i % perRow) * (cw + gx) + "px";
+              kids[i].style.top = Math.floor(i / perRow) * (ch + gy) + "px";
+            }
+          }
+          (function () { var g = gid("tvmenu"); TV_ITEMS.forEach(function (it) { g.appendChild(card(it[0], it[1], { action: it[2] })); }); layoutGrid(g, 4, 408, 150, 32, 32); })();
+
+          /* ---- focus model ---- */
+          var tab = 0, zone = "content", idx = { 0: 0, 1: 0, 2: 0 }, allIdx = 0, moving = null;
+          var dock = gid("dock");
+          function items() {
+            if (zone === "all") return Array.prototype.slice.call(gid("allgrid").children);
+            if (tab === 0) return Array.prototype.slice.call(dock.children);
+            return Array.prototype.slice.call(gid(tab === 1 ? "inputs" : "tvmenu").children);
+          }
+          function paint() {
+            qa(".focus").forEach(function (e) { e.classList.remove("focus"); });
+            qa(".tab").forEach(function (e, i) { e.classList.toggle("current", i === tab); if (zone === "tabs" && i === tab) e.classList.add("focus"); });
+            ["p-apps", "p-inputs", "p-tv"].forEach(function (p, i) { gid(p).classList.toggle("on", i === tab); });
+            if (zone === "tabs") return;
+            if (zone === "more") { gid("allbtn").classList.add("focus"); return; }
+            var list = items(); if (!list.length) return;
+            var i = zone === "all" ? allIdx : idx[tab]; i = Math.max(0, Math.min(i, list.length - 1));
+            if (zone === "all") allIdx = i; else idx[tab] = i;
+            list[i].classList.add("focus");
+            if (zone === "all") scrollAll(i); else if (tab === 0) scrollDock(i);
+          }
+          function scrollDock(i) { var step = 224, visible = 8, n = dock.children.length;
+            if (n > visible) { var off = Math.max(0, Math.min(i - (visible - 2), n - visible)) * step;
+              dock.style.transform = "translateX(" + (-off) + "px)";
+              gid("fadeL").classList.toggle("off", off === 0);
+              gid("fadeR").classList.toggle("off", off >= (n - visible) * step); return; }
+            var cw = n > 0 ? n * step - (step - 180) : 0;   // keep the row centered (equal margins) as favorites change
+            dock.style.transform = "translateX(" + ((1920 - cw) / 2 - 96) + "px)";
+            gid("fadeL").classList.add("off"); gid("fadeR").classList.add("off"); }
+          function scrollAll(i) { var row = Math.floor(i / 8), off = Math.max(0, row - 2) * 252;
+            gid("allgrid").style.transform = "translateY(" + (-off) + "px)"; }
+
+          function renderDock() {
+            dock.textContent = ""; var list = dockApps();
+            list.forEach(function (a, i) { var t = makeTile(a); t.style.position = "absolute"; t.style.left = (i * 224) + "px"; dock.appendChild(t); });
+            setStatus(list.length ? "" : (APPS.length ? "Keine Favoriten \u2013 Fernseher \u203a Alle Apps" : "Lade Apps \u2026"));
+            gid("dockhint").textContent = list.length ? "App gedr\u00fcckt halten zum Bearbeiten" : "";
+            if (idx[0] >= list.length) idx[0] = Math.max(0, list.length - 1);
+            paint();
+          }
+          function renderAll() { var g = gid("allgrid"), favs = FAVS || defaultFavs(); g.textContent = "";
+            APPS.forEach(function (a) { var t = makeTile(a); if (favs.indexOf(a.id) >= 0) t.classList.add("fav"); g.appendChild(t); });
+            layoutGrid(g, 8, 180, 222, 41, 30); }
+          function openAll() { renderAll(); zone = "all"; allIdx = 0; gid("all").classList.add("on"); paint(); }
+          function closeAll() { zone = "content"; gid("all").classList.remove("on"); paint(); }
+          function toggleFav(id) {
+            if (!byId(id)) return;
+            var favs = (FAVS || defaultFavs()).slice(), at = favs.indexOf(id);
+            if (at >= 0) { favs.splice(at, 1); toast("Von Startseite entfernt"); }
+            else if (favs.length >= MAX_DOCK) { toast("Maximal " + MAX_DOCK + " Favoriten"); return; }
+            else { favs.push(id); toast("Zur Startseite hinzugef\u00fcgt"); }
+            FAVS = favs; save(SK.favs, FAVS); renderDock();
+            var g = gid("allgrid"), kids = g ? g.children : [], on = FAVS.indexOf(id) >= 0;
+            for (var k = 0; k < kids.length; k++) if (kids[k].dataset.id === id) {
+              kids[k].classList.toggle("fav", on);
+              var st = kids[k].querySelector(".star"); if (st) st.style.display = on ? "block" : "none";
+            }
+            paint();
+          }
+
+          /* ---- reorder (entered from the Fernseher menu) ---- */
+          function beginMove() { var t = dock.children[idx[0]]; if (!t) return;
+            FAVS = dockApps().map(function (a) { return a.id; });
+            moving = { id: t.dataset.id, original: FAVS.slice() }; t.classList.add("moving");
+            toast("\u25c0 \u25b6 verschieben \u00b7 \u25bc entfernen \u00b7 OK fertig"); }
+          function layoutDock() { for (var k = 0; k < dock.children.length; k++) dock.children[k].style.left = (k * 224) + "px"; }
+          function moveBy(dx) { var i = FAVS.indexOf(moving.id), j = i + dx; if (j < 0 || j >= FAVS.length) return;
+            FAVS.splice(i, 1); FAVS.splice(j, 0, moving.id);
+            var el = dock.children[i], other = dock.children[j];
+            if (dx > 0) dock.insertBefore(other, el); else dock.insertBefore(el, other);
+            layoutDock(); idx[0] = j; paint(); }
+          function endMove(commit) { var el = dock.querySelector(".moving"); if (el) el.classList.remove("moving");
+            if (commit) { save(SK.favs, FAVS); moving = null; paint(); toast("Startseite gespeichert"); return; }
+            FAVS = moving.original; moving = null; renderDock(); }
+
+          /* ---- activation ---- */
+          function activate() {
+            if (zone === "more") { openAll(); return; }
+            var list = items(), i = zone === "all" ? allIdx : idx[tab], el = list[i]; if (!el) return;
+            if (zone === "all" || tab === 0) { launch(el.dataset.id); return; }
+            if (el._sourceId !== undefined) { switchSource(el._sourceId, el.querySelector(".t").textContent); return; }
+            switch (el.dataset.action) {
+              case "tvsettings": try { platform.openSettings(); } catch (e) { toast("Einstellungen nicht verf\u00fcgbar"); } break;
+              case "all": openAll(); break;
+              case "edit": tab = 0; zone = "content"; paint(); if (dock.children.length) beginMove(); break;
+              case "wall": nextWall(); break;
+            }
+          }
+          function onTab() { paint(); }
+
+          /* ---- keys (vendor key-down, gated to the Launcher route) ---- */
+          var okHeld = false, okFired = false, holdTimer = null;
+          function okLongFire() {
+            okFired = true;
+            if (zone === "all") { var el = items()[allIdx]; if (el) toggleFav(el.dataset.id); }
+            else if (zone === "content" && tab === 0 && dock.children.length) { beginMove(); }
+          }
+          function handleKey(code) {
+            if (moving) {
+              if (code === K_LEFT) moveBy(-1);
+              else if (code === K_RIGHT) moveBy(1);
+              else if (code === K_DOWN) { var mid = moving.id; endMove(true); toggleFav(mid); }
+              else if (code === K_BACK || code === K_RETURN) endMove(false);
+              else if (code === K_OK) { if (!okHeld) endMove(true); }
+              else return false;
+              return true;
+            }
+            var cols = zone === "all" ? 8 : (tab === 0 ? 99 : 4), n = items().length;
+            if (code === K_OK) { if (!okHeld) { okHeld = true; okFired = false; clearTimeout(holdTimer); holdTimer = setTimeout(okLongFire, 350); } return true; }
+            if (code === K_LEFT) {
+              if (zone === "more") return true;
+              if (zone === "tabs") { tab = Math.max(0, tab - 1); onTab(); }
+              else if (zone === "all") { if (allIdx % cols) allIdx--; }
+              else if (idx[tab] % cols) idx[tab]--;
+            } else if (code === K_RIGHT) {
+              if (zone === "more") return true;
+              if (zone === "tabs") { tab = Math.min(2, tab + 1); onTab(); }
+              else if (zone === "all") { if (allIdx % cols < cols - 1 && allIdx < n - 1) allIdx++; }
+              else if (idx[tab] % cols < cols - 1 && idx[tab] < n - 1) idx[tab]++;
+            } else if (code === K_UP) {
+              if (zone === "more") zone = "content";
+              else if (zone === "all") { if (allIdx >= cols) allIdx -= cols; }
+              else if (zone === "content") { if (tab !== 0 && idx[tab] >= cols) idx[tab] -= cols; else zone = "tabs"; }
+            } else if (code === K_DOWN) {
+              if (zone === "tabs") { if (items().length) zone = "content"; }
+              else if (zone === "all") { if (allIdx + cols < n) allIdx += cols; }
+              else if (tab !== 0 && idx[tab] + cols < n) idx[tab] += cols;
+              else if (zone === "content" && tab === 0) zone = "more";
+            } else if (code === K_BACK || code === K_RETURN) {
+              if (zone === "all") { closeAll(); return true; }
+              if (zone === "more") { zone = "content"; }
+              else if (zone === "tabs" || tab !== 0) { tab = 0; zone = "content"; onTab(); }
+              else { idx[0] = 0; }
+            } else { return false; }
+            paint(); return true;
+          }
+
+          /* ---- platform wiring ---- */
+          var platform = root.AlvidaaNativePlatform(sdk, function (data) {
+            var fresh = normalize(data.apps);
+            if (fresh.length || !APPS.length) {
+              if (JSON.stringify(fresh) !== JSON.stringify(APPS)) { APPS = fresh; renderDock(); }
+            }
+            SOURCES = (data.sources || []).filter(function (s) { return s && s.sourceId != null; }).map(function (s) {
+              return { rawId: s.sourceId, name: cleanName(s.sourceName || s.name), connected: signalOf(s) };
+            });
+            renderInputs();
+            if (!APPS.length && data.waiting) setStatus("Lade Apps \u2026");
+            if (data.errors && data.errors.length && !APPS.length) setStatus("Apps nicht erreichbar");
+          });
+
+          /* ---- key listener (one listener; vendor key-down) ---- */
+          var _lastKey = -1, _lastKeyAt = 0;
+          this._keyDown = function (event) {
+            var now = Date.now();
+            if (event.keyCode === _lastKey && (now - _lastKeyAt) < 60) return;
+            _lastKey = event.keyCode; _lastKeyAt = now;
+            if (!sdk.router || !sdk.router.isCurrentPathEqualTo || sdk.router.isCurrentPathEqualTo("/Launcher")) {
+              if (handleKey(event.keyCode)) { if (event.preventDefault) event.preventDefault(); if (event.stopPropagation) event.stopPropagation(); }
+            }
+          };
+          doc.body.addEventListener("key-down", this._keyDown);
+          this._keyUp = function (event) {
+            if (event.keyCode !== K_OK) return;
+            clearTimeout(holdTimer);
+            var wasHeld = okHeld, fired = okFired; okHeld = false; okFired = false;
+            if (!wasHeld || fired || moving) return;
+            if (!sdk.router || !sdk.router.isCurrentPathEqualTo || sdk.router.isCurrentPathEqualTo("/Launcher")) {
+              if (zone === "tabs") { zone = "content"; paint(); }
+              else activate();
+            }
+          };
+          doc.body.addEventListener("key-up", this._keyUp);
+          this._resizeFit = function () { var s = Math.min((root.innerWidth || 1920) / 1920, (root.innerHeight || 1080) / 1080);
+            var r = gid("root"); r.style.transform = "scale(" + s + ")";
+            r.style.left = ((root.innerWidth || 1920) - 1920 * s) / 2 + "px"; r.style.top = ((root.innerHeight || 1080) - 1080 * s) / 2 + "px"; };
+          if (root.addEventListener) root.addEventListener("resize", this._resizeFit);
+
+          /* ---- boot ---- */
+          this._resizeFit(); applyWall(); tick(); renderDock(); renderInputs();
+          this._clockT = setInterval(function () { tick(); applyWall(); }, 1000);
+          this._running = true;
+          try { platform.start(); } catch (e) {}
+
+          function goHome() {   // reset to the Apps home (used on wake from standby / route re-entry)
+            if (moving) endMove(false);
+            if (zone === "all") closeAll();
+            tab = 0; zone = "content"; idx[0] = 0; idx[1] = 0; idx[2] = 0; allIdx = 0;
+            tick(); applyWall(); paint();
+          }
+          function wake() {
+            if (!vm._running) { vm._running = true; try { platform.start(); } catch (e) {} }
+            goHome();
+          }
+          this._pause = function () { if (!vm._running) return; vm._running = false; try { platform.stop(); } catch (e) {} };
+          this._resume = function () { wake(); };
+          this._visHandler = function () {   // Page Visibility: TV standby -> hidden, wake -> visible
+            if (doc.hidden) { vm._hidden = true; return; }
+            if (vm._hidden) { vm._hidden = false; wake(); }
+          };
+          if (doc.addEventListener) doc.addEventListener("visibilitychange", this._visHandler);
+          this._teardown = function () {
+            try { platform.stop(); } catch (e) {}
+            clearInterval(vm._clockT);
+            doc.body.removeEventListener("key-down", vm._keyDown);
+            doc.body.removeEventListener("key-up", vm._keyUp);
+            if (doc.removeEventListener) doc.removeEventListener("visibilitychange", vm._visHandler);
+            if (root.removeEventListener) root.removeEventListener("resize", vm._resizeFit);
+          };
+        }
+      }
+    };
+  }
+  root.AlvidaaNativeComponent = create;
+}(typeof self !== "undefined" ? self : this));

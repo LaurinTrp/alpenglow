@@ -98,6 +98,15 @@
       "verified": [
         { "model": "43Q60QUV", "firmware": "V0000.09.60L.Q0623" }
       ]
+    },
+    {
+      "id": "cleanhome",
+      "name": "Clean Home (DE)",
+      "author": "LaurinTrp",
+      "summary": "The owner's German clean-home ported native: Apps / Eingaenge / Fernseher tabs, a favorites dock, an all-apps grid, input cards, a TV menu, and time-of-day wallpapers. Data from the vendor SDK; prefs in sdk.storage.",
+      "build": "build-native-cleanhome.cjs",
+      "parts": ["native-platform.js", "native-cleanhome.js", "native-entry.js"],
+      "verified": []
     }
   ]
 }
