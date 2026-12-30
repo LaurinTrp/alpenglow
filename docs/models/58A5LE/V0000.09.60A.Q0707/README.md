@@ -1,4 +1,4 @@
-# 58A5LE / V0000.09.60A.Q0707 — external launcher + persistent uid-0 root + SSH (MTK9603)
+# 58A5LE / V0000.09.60A.Q0707 — external launcher + persistent uid-0 root + SSH + native clean-home (MTK9603)
 
 **Status:** measured on the unit, 2026-12-29/30. Pairing, the external launcher
 lane, the fetcher write primitive, the FaaS exec primitive, the superwatch
@@ -6,8 +6,10 @@ install socket and **one-shot uid-0 code execution** were verified 2026-12-29.
 **Updated 2026-12-30:** durable boot persistence, a reboot-surviving interactive
 **root shell** (vendor-Node TCP shell on `:8008`), and **key-only dropbear SSH on
 `:2222`** are now verified on this unit (see *Persistence research* and
-*Persistent root shell + dropbear SSH* below). The one-shot-proof packages were
-removed via the vendor uninstaller; the persistence kit writes only to
+*Persistent root shell + dropbear SSH* below). **Updated 2026-12-31:** the
+native no-flash clean-home (**Lane 3**) that the root shell unblocked now runs
+as the TV's home (see *Native clean-home* below). The one-shot-proof packages
+were removed via the vendor uninstaller; the persistence kit writes only to
 `/var/local` + `/APPS` and is fully reversible (kill-switch below).
 
 > **Applies to `58A5LE` on `MTK9603`,
@@ -57,7 +59,8 @@ removed via the vendor uninstaller; the persistence kit writes only to
   the browser's pointer mode.
 - The home watcher relaunches the page when the TV reports
   `statetype == remote_launcher` (HOME press), with the ~1–2 s stock-home
-  flash inherent to this lane.
+  flash inherent to this lane (removed by the native lane — see *Native
+  clean-home*).
 - **Display:** the web runtime reports 1920×1080 at devicePixelRatio 1 — the
   page is drawn at 1080p and scaled to the 4K panel, so 4K page assets add no
   detail.
@@ -99,8 +102,10 @@ Same chain as the sibling 55U67LEVS, confirmed independently on this unit:
   (below), self-healing across reboots.
 - **Interactive root shell** — **achieved**: a vendor-Node TCP root shell on
   `:8008` and key-only **dropbear SSH on `:2222`**, both reboot-surviving.
-- **Native Home replacement** inside the VIDAA runtime — **not attempted** (the
-  real brick-risk step; now unblocked by the persistent root shell).
+- **Native Home replacement** inside the VIDAA runtime — **achieved 2026-12-30**
+  (the no-flash Lane-3 clean-home, installed by a supervised bundle swap with a
+  live-restart validation and one-command `rollback`; see *Native clean-home*
+  below). This was the real brick-risk step, unblocked by the persistent root shell.
 - EDID / factory writes — not attempted.
 
 ## Reversibility
@@ -250,6 +255,47 @@ rm -f  /var/local/DebugPowerup
 # then delete the iptables ACCEPT (8008/2222) and the OTA REJECT rules
 ```
 
-No firmware, bootloader, `/OAD`, read-only-partition or native-UI change was
-made; everything above is userspace writes to `/var/local` + `/APPS` plus the
-vendor PFM debug gate.
+The persistence + SSH kit above makes no firmware, bootloader, `/OAD` or
+read-only-partition change; everything in it is userspace writes to `/var/local`
++ `/APPS` plus the vendor PFM debug gate. (The native clean-home below does swap
+the vendor launcher's own UI bundle — a separate, reversible userspace change
+with its own reversibility note.)
+
+## Native clean-home (Lane 3) — achieved 2026-12-30
+
+With the persistent root shell in place (the repo's rule: a verified,
+reboot-surviving root channel **before** any UI takeover), the native Lane-3
+clean-home — the brick-risk step previously "not attempted" — was built and now
+runs as the TV's actual home, **without the ~1–2 s stock-home flash** of the
+external lane.
+
+- **Engine.** The stock home is a **Cobalt / SystemUI** app. The launcher is a
+  single self-contained bundle (Vue shell + imperative DOM, assets inlined as
+  data-URIs, no network) that replaces the stock `operationui` launcher `app.js`
+  at `/APPS/pkgs/tv.vidaa.app.operationui/CHB/apps/launcher/js/app.js` (owner
+  `305:909`, mode `0640`).
+- **Install = supervised swap, not a reboot.** The switch captures the running
+  SystemUI's vendor env from `/proc`, `SIGTERM`s it (never `kill -9` — that
+  bricks DirectFB), swaps the bundle while it is down, then relaunches via
+  `secure_exec … startgui.sh`. The candidate is validated by a **live restart
+  before any reboot loads it**; recovery is a one-command **`rollback`** that
+  restores the byte-verified stock `app.js` (md5 `45626039…`) + JS cache. The
+  swap is independent of the root channels (the shells descend from PID 1, not
+  SystemUI), so a bad bundle stays recoverable over SSH.
+- **Result.** Boots straight into the native home (no flash) and survives
+  reboots: a full clean-home with a favourite-app dock, live inputs/sources +
+  connection status, a TV-settings / all-apps menu, time-of-day wallpapers, and
+  an idle screensaver.
+
+**Cobalt/SystemUI findings (this build's engine), for the lane:** `display:grid`,
+flex `gap`, the CSS `inset` shorthand and `box-sizing:border-box` are **not
+honoured** (absolute-position grids and size by content); **JPEG/PNG data-URI**
+backgrounds and `file://` PNG icons render but **SVG does not**;
+`Element.remove()` is unreliable — **use `removeChild`**. Keys arrive as the
+vendor `key-down`/`key-up` DOM events; standby↔resume fire Page-Visibility
+`visibilitychange`.
+
+**Reversibility.** The only change is the launcher `app.js` (one file in a
+writable `/APPS` package); `rollback` restores the stock bundle + JS cache and
+relaunches SystemUI. No firmware, bootloader, `/OAD` or read-only partition is
+touched, and the stock md5 is verified before the swap and kept for restore.
