@@ -1,10 +1,14 @@
-# 58A5LE / V0000.09.60A.Q0707 — external launcher + one-shot uid-0 root (MTK9603)
+# 58A5LE / V0000.09.60A.Q0707 — external launcher + persistent uid-0 root + SSH (MTK9603)
 
-**Status:** measured on the unit, 2026-12-29. Pairing, the external launcher
+**Status:** measured on the unit, 2026-12-29/30. Pairing, the external launcher
 lane, the fetcher write primitive, the FaaS exec primitive, the superwatch
-install socket and **one-shot uid-0 code execution** are all verified. Boot
-persistence and an interactive shell were **not** attempted (owner chose to
-stop at proof). Everything written during the session was removed afterwards.
+install socket and **one-shot uid-0 code execution** were verified 2026-12-29.
+**Updated 2026-12-30:** durable boot persistence, a reboot-surviving interactive
+**root shell** (vendor-Node TCP shell on `:8008`), and **key-only dropbear SSH on
+`:2222`** are now verified on this unit (see *Persistence research* and
+*Persistent root shell + dropbear SSH* below). The one-shot-proof packages were
+removed via the vendor uninstaller; the persistence kit writes only to
+`/var/local` + `/APPS` and is fully reversible (kill-switch below).
 
 > **Applies to `58A5LE` on `MTK9603`,
 > VIDAA `U09.60`, firmware `V0000.09.60A.Q0707`.** This is the same firmware
@@ -14,8 +18,11 @@ stop at proof). Everything written during the session was removed afterwards.
 > set is an EU unit (German UI, HD+/MagentaTV/ARD/ZDF inventory).
 
 > **Measured by the owner in an AI-driven session.** Research frame: own TV,
-> LAN-local, verified boot untouched, no `/OAD`, no writes to read-only mounts,
-> no boot hook, no persistence.
+> LAN-local, verified boot (green) untouched, no `/OAD`, no writes to read-only
+> mounts. The 2026-12-30 persistence uses **only** the vendor's own PFM
+> boot-debug framework and writes solely to `/var/local` + `/APPS` (both
+> writable); it is an explicit, fully reversible install (kill-switch below),
+> not a firmware change.
 
 ## Device fingerprint
 
@@ -86,22 +93,31 @@ Same chain as the sibling 55U67LEVS, confirmed independently on this unit:
 - `/tmp/ipk_install_result` / `_status` are chown 314:314, so the result is
   readable back from the FaaS worker (uid 314).
 
-## Not achieved / not attempted
+## Achieved / not attempted
 
-- **Durable boot persistence** — *attempted via the PFM eval chain (below) and
-  not achieved* on this build.
-- **Interactive root shell** (dropbear / telnet) — not reached.
-- **Native Home replacement** inside the VIDAA runtime — not attempted.
+- **Durable boot persistence** — **achieved 2026-12-30** via the PFM eval chain
+  (below), self-healing across reboots.
+- **Interactive root shell** — **achieved**: a vendor-Node TCP root shell on
+  `:8008` and key-only **dropbear SSH on `:2222`**, both reboot-surviving.
+- **Native Home replacement** inside the VIDAA runtime — **not attempted** (the
+  real brick-risk step; now unblocked by the persistent root shell).
 - EDID / factory writes — not attempted.
 
 ## Reversibility
 
-Nothing persistent was written. The two proof packages were removed through
-the vendor's own uninstall path, every staged file (IPKs, FaaS modules, proof
-and probe outputs) was deleted, `pkgAppInfo.json` carries no entry, and the
-service's `functions/fetch/` directory is back to its three stock files. The
-only residue is a handful of lines in `/tmp` (tmpfs, cleared on reboot). The
-TV returned to normal operation (external launcher + watcher).
+Nothing persistent was written **by the one-shot root proof (2026-12-29)**. The
+two proof packages were removed through the vendor's own uninstall path, every
+staged file (IPKs, FaaS modules, proof and probe outputs) was deleted,
+`pkgAppInfo.json` carries no entry, and the service's `functions/fetch/`
+directory is back to its three stock files. The only residue is a handful of
+lines in `/tmp` (tmpfs, cleared on reboot). The TV returned to normal operation
+(external launcher + watcher).
+
+The separate **2026-12-30 persistence kit** (below) *is* a standing install, but
+it writes only to `/var/local/alvidaa`, `/APPS/.alvidaa_ssh` and the vendor PFM
+gate, and is removed completely by a one-line kill-switch (see *Persistent root
+shell + dropbear SSH*). Its failure mode is non-destructive: if the supervisor
+ever does not come up, the gate self-wipes and the unit boots plain stock.
 
 ## Hardening / persistence surface (recon 2026-12-29, read-only)
 
@@ -116,7 +132,7 @@ closed.
 | `/config` mount | `ro,nosuid,nodev,noexec` (p25) |
 | SELinux | **enforcing** (`/sys/fs/selinux/enforce` = `1`); page/worker context `user_u:object_r:hs_system` |
 | exec test, `/var/local` | **blocked** — `bad interpreter: Permission denied` (noexec) |
-| exec test, `/APPS` | **ran** (`RAN_APPS`) |
+| exec test, `/APPS` | **ran** (`RAN_APPS`); self-placed files take SELinux type `hs_apps_file`, which execs under enforcing (see SSH section) |
 | `/etc/rc.local` | absent |
 | `/etc/rc.d/rc.local` | present, but only sets up `/dev/shm` tmpfs dirs + loads SELinux policy; does **not** source anything from `/var/local` or `/APPS` |
 | `/etc/init.d/rcS` | standard init (PFM, OTA flag, `mount -a`); on the read-only system partition |
@@ -126,12 +142,13 @@ closed.
 **Consequence:** the `rc.local → /var/local/otaTest.sh` persistence used on
 MTK9602 builds is **dead here** — `/var/local` is `noexec` and `rc.local`
 never calls it. With **SELinux enforcing** (the sibling 43E7DS MTK9603 shows
-the same noexec + enforcing combo blocking the browser-hook chain), persistent
-root is not a known-good recipe on this build; it would require SELinux-aware
-exploitation. `/APPS` is writable+executable, but the boot-time invokers that
-would run code from it are on read-only, SELinux-guarded partitions. The
-owner's clean-home runs fine via the **External Launcher**; persistence was not
-pursued.
+the same noexec + enforcing combo blocking the browser-hook chain), the classic
+persistence is not available on this build. **Update 2026-12-30:** a persistent
+recipe *was* subsequently found — not via `rc.local` but by riding the vendor's
+own PFM boot-debug `eval` (which runs as root in a SELinux-allowed domain) and
+repairing its self-wipe from userspace; see the next two sections. `/APPS` is
+writable **and** executable, which is what lets the SSH binary run under
+enforcing.
 
 ## Persistence research — DebugPowerup / PFM eval chain (2026-12-30)
 
@@ -155,29 +172,84 @@ Confirmed by reading the unit's `start-kilby.sh` and `pfm-manager.sh`:
 `Uid: 0 0 0 0`, `CapEff: 000001ffffffffff`, at `/proc/uptime` **≈1.44 s**. The
 gate then self-wiped; the TV booted normally. Fully reversible.
 
-**Durable persistence — attempted, not achieved.** Three designs each hit a
-distinct early-boot obstacle:
+**Durable persistence — ACHIEVED 2026-12-30.** The earlier three obstacles
+(reaped supervisor; false `/APPS` canary; the `exit 0`/self-wipe timing) were
+each real; the fix came from the repo's sibling kit for `65A85QEVS` (mtk9618,
+same `V0000.09.60A` family): **don't fight the self-wipe — embrace and repair
+it.** The working design:
 
-1. A detached supervisor daemon (re-planting the gate every 30 s) is **reaped
-   within milliseconds** at boot — `setsid` via `busybox` did not keep it
-   alive (standalone `setsid`/`nohup` absent; busybox provides them).
-2. A dead-man canary placed on `/APPS` fired falsely because **`/APPS` is not
-   mounted yet** when `pfm-manager` runs this early; `pfm-manager` reads
-   `/var/local`, which is mounted.
-3. Moving all state to `/var/local` with an inline payload and an
-   `exit 0`-before-self-wipe line still ended each boot with no proof and the
-   gate wiped — i.e. the canary read or the `eval`'d `exit 0` does not behave
-   at this boot stage as in an ordinary shell. Unresolved.
+- **Config:** plant the gate (as uid 314 — no root install needed) with
+  `runCount=99`, `runMaxCount=1`. This is the **only safe config**, confirmed
+  from `pfm-manager.sh`: `runCount >= runMaxCount` takes the
+  `rm -rf /var/local/pfmParse` + `DebugPowerup`-flag branch and then **`return`
+  — no reboot**; any config with `runCount < runMaxCount` instead reaches
+  `sleep 2; reboot PFM`, i.e. a **boot loop** (do *not* raise `runMaxCount` to
+  dodge the wipe). `getPFMCheck`'s `eval` runs the payload **before** the wipe,
+  so it executes every boot regardless.
+- **Repair, don't prevent:** the payload backs the gate up to
+  `/var/local/alvidaa/*.bak` and starts `svc.sh`, a supervisor that every 30 s
+  keeps the shell(s) up, re-opens the firewall, and **re-plants the gate
+  root-owned** for the next boot. A closed, self-healing loop; the vendor's
+  self-wipe is simply undone within 30 s.
+- **Obstacle 1 (reaped supervisor) — solved.** Correcting the earlier note:
+  **busybox on this build has no `setsid` applet** (`busybox setsid` → not
+  found). Detaching via the vendor **Node's `child_process.spawn(…, {detached:
+  true})`** — a real `setsid(2)` from libuv — keeps the supervisor alive past
+  the early-boot reap. (A tiny `detach.js` run under `phoenix` does this.)
+- **Obstacle 2 (`/APPS` race) — avoided.** All kit files live in
+  `/var/local/alvidaa` (persistent, early-mounted); nothing at plant time
+  depends on `/APPS`.
+- **Obstacle 3 (`exit 0`) — moot.** The design never relies on halting
+  `pfm-manager`; it lets the wipe happen and repairs it.
 
-**Safety observed throughout:** `pfm-manager` is backgrounded (cannot hang the
-boot); the gate self-wipes on the `runCount >= runMaxCount` path; the gate flag
-is removable by the unprivileged (uid 314) FaaS lane, which stays reachable
-because the TV always boots. Every attempt left the unit booting normally, and
-all gate/proof/canary files were removed afterward (nothing left on the TV).
+**Verified across three reboots** (one cold power-cycle + two `/sbin/reboot`):
+the payload ran as root at `/proc/uptime` ≈1.44 s each boot (`Uid: 0 0 0 0`,
+`CapEff: 000001ffffffffff`), the supervisor survived, and the gate was re-armed
+root-owned for the next boot.
 
-**Open question for a future session:** whether an `eval`'d `exit 0` in
-`PFMCheck` actually terminates `pfm-manager` before its self-wipe at this boot
-stage (a single-shot proof written to `/APPS`, which is readable, would settle
-it), or whether durable persistence needs registering as a vendor-tracked
-service instead. No boot hook, shell, or native-UI change was installed.
+**Safety:** `pfm-manager` is backgrounded (cannot hang boot) and the payload
+backgrounds its own launches; the `runCount=99/runMaxCount=1` path never
+reboots; the gate flag is removable by the uid-314 FaaS lane (so disarm needs
+no shell); failure is non-destructive (no supervisor → gate self-wipes → stock
+boot). Kill-switch in the next section.
 
+## Persistent root shell + dropbear SSH (2026-12-30)
+
+Two reboot-surviving root channels, both supervised by `svc.sh`:
+
+- **Node root shell (`:8008`), no binary.** `rshell.js` is a ~15-line TCP
+  server run under the vendor Node runtime
+  (`/APPS/pkgs/tv.vidaa.app.phoenix/CHA/bin/phoenix`, Node 20.19.4, arm) that
+  spawns `/bin/sh` per connection as **uid 0**. This build ships no
+  `dropbear`/`sshd`/`nc`/`wget`/`curl`, so the vendor Node is the one
+  privileged runtime that can both listen and spawn a shell. Connect with `nc`.
+- **Dropbear SSH (`:2222`), real `ssh`.** Static ARMv7 **Dropbear 2022.83**,
+  key-only, cross-built with the repo recipe (`build_dropbear_a7k.sh` +
+  `fill_passwd`/shell-whitelist patches). Binaries, the ed25519 host key and
+  `authorized_keys` live in **`/APPS/.alvidaa_ssh`** — it must be on an
+  exec-allowed mount (`/var/local` is `noexec`). **Key SELinux result:**
+  self-placed files under `/APPS` receive type **`hs_apps_file`**, which
+  **execs fine under enforcing** — settling the open question left by the
+  one-shot section. `root` login → the `fill_passwd` patch forces uid 0 with
+  home `/APPS/.alvidaa_ssh/root_home` and shell `/APPS/.alvidaa_ssh/sh`
+  (`. /etc/profile; exec /bin/bash` — the session gets the full vendor
+  environment). The binary reached the TV via the vendor Node over HTTP from
+  the LAN host (no `wget`/`curl` on the unit).
+- **Firewall + OTA.** The vendor `INPUT` / `FIREWALL_IN_EULAON` chains DROP
+  these ports and reset to vendor policy every boot, so the supervisor re-adds
+  **host-restricted** `ACCEPT`s (the LAN host(s) only, not the whole LAN) every
+  30 s, plus a `REJECT` to the firmware-upgrade CDN (`131.189.69.51`) to freeze
+  OTA. `iptables` is RAM-only — hence the re-apply loop. `/OAD` is untouched.
+
+**Kill-switch (fully reversible), from the root shell:**
+
+```sh
+pkill -f /var/local/alvidaa; pkill -f dropbear-root
+rm -rf /var/local/alvidaa /var/local/pfmParse /APPS/.alvidaa_ssh
+rm -f  /var/local/DebugPowerup
+# then delete the iptables ACCEPT (8008/2222) and the OTA REJECT rules
+```
+
+No firmware, bootloader, `/OAD`, read-only-partition or native-UI change was
+made; everything above is userspace writes to `/var/local` + `/APPS` plus the
+vendor PFM debug gate.

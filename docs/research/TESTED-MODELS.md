@@ -238,6 +238,7 @@ never hand-edit between the markers.
 
 **58A5LE — V0000.09.60A.Q0707 (58A5LE)**
 - `launcher` **working** — The external canvas launcher ran on this unit from a separate LAN host (Proxmox LXC); pairing, page + /ws, icon proxy and the home-watcher bounce were verified end to end. No on-TV install.
+- `root` **achieved** — One-shot uid-0 verified 2026-12-29 (FaaS -> superwatch -> patched opkg -> postinst Uid 0). Durable persistence + a reboot-surviving root shell added 2026-12-30 via the vendor PFM boot-eval gate (runCount=99/runMaxCount=1; a self-healing supervisor re-plants it each boot), a Node TCP root shell on :8008, and key-only dropbear SSH on :2222 (static armv7 binary under /APPS/.alvidaa_ssh; SELinux type hs_apps_file execs under enforcing). Verified across 3 reboots; fully reversible.
 
 **75U7KQ; 65E86GEVS; 65A67GEVS (75U63KAVS / 65E8GE / 65A67GEVS_0002) — V0000.09.09O.P0930**
 - `pairing` **working** — 75U7KQ @aleskxyz 2026-11-26: CN=VidaaAppAndroidV01 client cert + modern MQTT profile; colon-formatted Wi‑Fi TV_MAC; broker :36669 TLS; PIN accepted, tokenissuance written (2-day access token). 65E86GEVS: pairing not exercised on that unit.
