@@ -132,6 +132,23 @@ git tag -n99 -l v2.0
 git show v2.0 --stat
 ```
 
+Pushing the tag runs the `directfb-bundle` workflow. It builds all four ARMv7
+archives with `scripts/build-release.sh` and attaches them, with checksums, to a
+**draft** release. Sign it, replace the generated notes with yours, then publish:
+
+```sh
+scripts/sign-release.sh v2.0   # the maintainer runs this and types the key password
+gh release edit v2.0 --title "alvidaa v2.0 — <Release Title>" --notes-file <notes.md>
+gh release edit v2.0 --draft=false --latest
+```
+
+Sign before publishing: `./alvidaa update` refuses unsigned releases after v4.2,
+and the script won't change a published one. An agent must never ask for the key
+password. See [release keys](../../../backends/directfb-launcher/release-keys/README.md).
+
+If a release for the tag already exists, the workflow leaves it unchanged. To
+test the build without a tag, run `gh workflow run directfb-bundle.yml`.
+
 ---
 
 ## 5. Safety Guardrails

@@ -113,8 +113,11 @@ python3 backends/directfb-launcher/tv-runner/install-standalone.py install \
   --known-hosts ~/.ssh/known_hosts
 ```
 
-For an existing installation, upgrade in place to preserve preferences,
-the boot hook, backups and enabled state.
+For an existing installation, use [`./alvidaa update`](NATIVE-LAUNCHER.md#update).
+It downloads the latest release, checks that it starts and puts the old version
+back if it doesn't. To install a local bundle without those checks, run
+`disable`, then `upgrade`, then `enable`. Preferences, the boot hook and backups
+are kept.
 
 ```sh
 python3 backends/directfb-launcher/tv-runner/install-standalone.py upgrade \

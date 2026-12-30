@@ -28,6 +28,8 @@ import sys
 import tarfile
 import tempfile
 import time
+import urllib.parse
+import urllib.request
 import zlib
 from pathlib import Path
 
@@ -114,6 +116,17 @@ DEFAULT_APP_PATHS = {
     'adsCachePath': '/APPS/hisenseUI_applications/UI/vidaaAdsClientID',
     'channelARoot': '/APPS/channelA',
 }
+RELEASES_API = 'https://api.github.com/repos/carteakey/alvidaa/releases'
+RELEASE_KEYS_DIR = HERE.parent / 'release-keys'
+RELEASE_MANIFEST = 'alvidaa-release.json'
+# Published before signing existed: installable only by naming it.
+UNSIGNED_RELEASES = ('v4.2',)
+LAUNCHER_LOG = '/dev/shm/alvidaa-directfb-supervisor.log'
+# boot.sh waits up to 90 s for the stock baseline; the supervisor then allows 20 s for a frame.
+LAUNCHER_START_TIMEOUT_S = 120
+LAUNCHER_SETTLE_S = 10
+# Where `update` finds the TV again. File paths only: keys and tokens are never copied.
+CONNECTION_FIELDS = ('transport', 'host', 'port', 'key', 'known_hosts', 'su_bin', 'su_cmd_port', 'su_shell_port')
 SAFE_STARTGUI_ENV_KEYS = ('UI_IGNORE_DFB_WAIT', 'KMQR2_UDPHOST')
 
 
@@ -514,6 +527,10 @@ BUNDLE_MAX_BYTES = 128 * 1024 * 1024
 DEFAULT_BUNDLE_PATH = ROOT / 'firmware/directfb-launcher/alvidaa-directfb-armv7.tar.gz'
 
 
+def release_key_files() -> list[Path]:
+    return sorted(RELEASE_KEYS_DIR.glob('*.pub'))
+
+
 def package_bundle(ui_dir: Path, supervisor_dir: Path, assets_dir: Path, output_path: Path) -> dict:
     """Package verified ARMv7 UI, supervisor, and compressed assets into a portable .tar.gz bundle."""
     ui = verify_build_candidate(ui_dir, 'native-replacement-fmtv')
@@ -525,6 +542,9 @@ def package_bundle(ui_dir: Path, supervisor_dir: Path, assets_dir: Path, output_
         ('ui/build.json', (ui_dir / 'build.json').read_bytes(), 0o644),
         ('supervisor/alvidaa-supervisor', sup['binary'].read_bytes(), 0o755),
         ('supervisor/build.json', (supervisor_dir / 'build.json').read_bytes(), 0o644),
+        # For the on-TV update, which has no checkout. Under supervisor/ because older installers accept no new top folder.
+        ('supervisor/boot.sh', BOOT_SCRIPT_SRC.read_bytes(), 0o755),
+        *((f'supervisor/release-keys/{key.name}', key.read_bytes(), 0o644) for key in release_key_files()),
     ]
     for a in assets:
         data = Path(a['src']).read_bytes()
@@ -1897,6 +1917,16 @@ class SshBackend:
             'chown -R 0:0 "$stage"; chmod 755 "$stage"; mv "$stage" "$dst"; trap - EXIT',
             timeout=180)
 
+    def start_launcher(self, install_dir: str) -> None:
+        """Run the installed boot script now, detached, exactly as the boot hook would."""
+        boot = shlex.quote(self.guard.normalize_tv_path(f'{install_dir}/boot.sh'))
+        self._run(remote_applet('setsid') + f'tv_setsid sh {boot} </dev/null >/dev/null 2>&1 &')
+
+    def read_launcher_log(self, install_dir: str) -> bytes:
+        # boot.sh logs to /dev/shm, or beside the runtime state where that is denied.
+        fallback = shlex.quote(self.guard.normalize_tv_path(f'{install_dir}/runtime/supervisor.log'))
+        return self._run(f'cat {LAUNCHER_LOG} {fallback} 2>/dev/null; true').stdout
+
     def run_supervisor_cmd(self, supervisor_tv_path: str, args: list[str]) -> dict:
         norm = self.guard.normalize_tv_path(supervisor_tv_path)
         quoted = ' '.join(shlex.quote(a) for a in [norm] + args)
@@ -2495,6 +2525,11 @@ def build_install_plan(install_dir: str, ui_dir: Path, supervisor_dir: Path, ass
         {'tvPath': guard.assert_allowed(f'{install_dir}/boot.sh'), 'src': BOOT_SCRIPT_SRC, 'mode': 0o755, 'bytes': len(boot_bytes), 'sha256': sha256_bytes(boot_bytes)},
     ]
 
+    for key in release_key_files():  # What the on-TV update trusts.
+        data = key.read_bytes()
+        planned_files.append({'tvPath': guard.assert_allowed(f'{install_dir}/release-keys/{key.name}'), 'data': data,
+                              'mode': 0o644, 'bytes': len(data), 'sha256': sha256_bytes(data)})
+
     profile_meta = None
     ui_uid = 311
     if model_profile is not None:
@@ -2536,6 +2571,7 @@ def build_install_plan(install_dir: str, ui_dir: Path, supervisor_dir: Path, ass
         {'tvPath': guard.assert_allowed(install_dir), 'mode': 0o755, 'owner': '0:0'},
         {'tvPath': guard.assert_allowed(f'{install_dir}/bin'), 'mode': 0o755, 'owner': '0:0'},
         {'tvPath': guard.assert_allowed(f'{install_dir}/assets'), 'mode': 0o755, 'owner': '0:0'},
+        {'tvPath': guard.assert_allowed(f'{install_dir}/release-keys'), 'mode': 0o755, 'owner': '0:0'},
         {'tvPath': guard.assert_allowed(f'{install_dir}/state'), 'mode': 0o700, 'owner': f'{ui_uid}:{ui_uid}'},
         {'tvPath': guard.assert_allowed(f'{install_dir}/runtime'), 'mode': 0o711, 'owner': '0:0'},
         {'tvPath': guard.assert_allowed(f'{install_dir}/backup'), 'mode': 0o700, 'owner': '0:0'},
@@ -2800,7 +2836,8 @@ def _install_files(plan: dict, backend, enable: bool, anchor: str | None, was_im
 
 
 def do_upgrade(install_dir: str, ui_dir: Path, supervisor_dir: Path, assets_dir: Path,
-               profile: dict, backend, guard: NeverTouchGuard, keep_profile: bool = False) -> dict:
+               profile: dict, backend, guard: NeverTouchGuard, keep_profile: bool = False,
+               release: str | None = None) -> dict:
     """Atomically upgrade binaries, boot.sh, assets, and profile while preserving prefs, hook, and flags."""
     install_dir = guard.assert_allowed(install_dir)
     manifest_path = f'{install_dir}/manifest.json'
@@ -2837,6 +2874,7 @@ def do_upgrade(install_dir: str, ui_dir: Path, supervisor_dir: Path, assets_dir:
     pruned_assets: list[str] = []
     try:
         backend.mkdir(f'{install_dir}/bin', 0o755, '0:0')
+        backend.mkdir(f'{install_dir}/release-keys', 0o755, '0:0')
         core_files = [f for f in plan['files'] if not f['tvPath'].startswith(assets_prefix)]
         for f in core_files:
             data = f['data'] if 'data' in f else Path(f['src']).read_bytes()
@@ -2872,6 +2910,8 @@ def do_upgrade(install_dir: str, ui_dir: Path, supervisor_dir: Path, assets_dir:
                 {'path': anchor, 'wasImmutable': bool(was_immutable)} if anchor else None
             ),
         }
+        if release:
+            manifest['release'] = release
         manifest_bytes = (json.dumps(manifest, indent=2) + '\n').encode('utf-8')
         backend.write_bytes(manifest_path, manifest_bytes, 0o644)
         backend.sync()
@@ -2880,12 +2920,7 @@ def do_upgrade(install_dir: str, ui_dir: Path, supervisor_dir: Path, assets_dir:
             backend.set_dir_immutable(anchor, True, supervisor_path=sup_path)
         raise
 
-    sup_status = backend.run_supervisor_cmd(
-        sup_path,
-        ['--status', '--boot-state', f'{install_dir}/runtime', '--stop-file', f'{install_dir}/disabled',
-         '--pid-file', f'{install_dir}/runtime/supervisor.pid'] + _profile_args(install_dir, backend),
-    )
-    sup_running = (sup_status.get('json') or {}).get('supervisorRunning') is True
+    sup_running = (_supervisor_status(install_dir, backend).get('json') or {}).get('supervisorRunning') is True
     res = {
         'action': 'upgrade',
         'ok': True,
@@ -2902,6 +2937,195 @@ def do_upgrade(install_dir: str, ui_dir: Path, supervisor_dir: Path, assets_dir:
             'immutable': backend.set_dir_immutable(anchor, True, supervisor_path=sup_path),
         }
     return res
+
+
+def release_version(tag: str | None) -> tuple[int, ...] | None:
+    return tuple(map(int, tag[1:].split('.'))) if tag and re.fullmatch(r'v\d+(\.\d+)+', tag) else None
+
+
+def write_release_manifest(archives_dir: Path, tag: str) -> None:
+    """List the archives of one release: this is the file that gets signed."""
+    if release_version(tag) is None:
+        raise SystemExit(f'Not a release tag: {tag!r}')
+    archives = sorted(archives_dir.glob('*-armv7.tar.gz'))
+    if DEFAULT_BUNDLE_PATH.name not in [a.name for a in archives]:
+        raise SystemExit(f'{DEFAULT_BUNDLE_PATH.name} is missing from {archives_dir}')
+    manifest = {'schema': 1, 'release': tag, 'files': {a.name: sha256_file(a) for a in archives}}
+    (archives_dir / RELEASE_MANIFEST).write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+
+
+def verify_release_manifest(manifest: bytes, signature: bytes, tag: str) -> dict:
+    """Return the manifest if a trusted key signed it for exactly this release."""
+    keys = release_key_files()
+    if not keys:
+        raise SystemExit(f'No release keys in {RELEASE_KEYS_DIR}; run `git pull`')
+    if not shutil.which('openssl'):
+        raise SystemExit('Checking a release signature needs the openssl command')
+    with tempfile.TemporaryDirectory(prefix='alvidaa-signature-') as td:
+        sig = Path(td) / 'sig'
+        sig.write_bytes(signature)
+        trusted = any(subprocess.run(['openssl', 'dgst', '-sha256', '-verify', str(key), '-signature', str(sig)],
+                                     input=manifest, capture_output=True, check=False).returncode == 0
+                      for key in keys)
+    if not trusted:
+        raise SystemExit(f'{tag} is not signed by a trusted alvidaa key; nothing was changed')
+    data = json.loads(manifest)
+    if data.get('schema') != 1 or data.get('release') != tag:
+        raise SystemExit(f'The signed file is for {data.get("release")!r}, not {tag}; nothing was changed')
+    return data
+
+
+def verify_release_dir(archives_dir: Path, tag: str) -> None:
+    data = verify_release_manifest((archives_dir / RELEASE_MANIFEST).read_bytes(),
+                                   (archives_dir / f'{RELEASE_MANIFEST}.sig').read_bytes(), tag)
+    for name, expected in data['files'].items():
+        if sha256_file(archives_dir / name) != expected:
+            raise SystemExit(f'{name} does not match the signed checksum')
+
+
+def fetch_release_bundle(tag: str | None, dest: Path) -> tuple[str, Path]:
+    """Download a published bundle and check it against the release's signed checksums."""
+    def get(url: str) -> bytes:
+        req = urllib.request.Request(url, headers={'User-Agent': 'alvidaa-updater'})
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return resp.read()
+
+    name = DEFAULT_BUNDLE_PATH.name
+    where = f'tags/{urllib.parse.quote(tag, safe="")}' if tag else 'latest'
+    try:
+        release = json.loads(get(f'{RELEASES_API}/{where}'))
+        found = release['tag_name']
+        if tag and found != tag:
+            raise SystemExit(f'Asked for {tag} but got {found}')
+        urls = {a['name']: a['browser_download_url'] for a in release['assets']}
+        if RELEASE_MANIFEST in urls and f'{RELEASE_MANIFEST}.sig' in urls:
+            signed = verify_release_manifest(get(urls[RELEASE_MANIFEST]), get(urls[f'{RELEASE_MANIFEST}.sig']), found)
+            expected = signed['files'][name]
+        elif tag in UNSIGNED_RELEASES:
+            print(f'{tag} was released before signing existed; checking its checksum only', file=sys.stderr)
+            expected = get(urls[f'{name}.sha256']).decode('ascii').split()[0]
+        elif found in UNSIGNED_RELEASES:
+            raise SystemExit(f'The latest release, {found}, is not signed. To install it anyway: --release {found}')
+        else:
+            raise SystemExit(f'{found} is not signed; nothing was changed')
+        data = get(urls[name])
+    except OSError as exc:
+        raise SystemExit(f'Cannot download the release from GitHub: {exc}') from exc
+    if sha256_bytes(data) != expected:
+        raise SystemExit(f'{name} does not match its checksum; nothing was changed')
+    bundle = dest / name
+    bundle.write_bytes(data)
+    return found, bundle
+
+
+def _start_and_verify(install_dir: str, backend) -> None:
+    """Start the launcher and return once it has drawn a frame and stayed up; raise otherwise."""
+    before = backend.read_launcher_log(install_dir)
+    backend.start_launcher(install_dir)
+
+    def running() -> bool:
+        state = _supervisor_status(install_dir, backend).get('json') or {}
+        if state.get('fallbackActive') is True:
+            raise RuntimeError('the launcher failed to start and the TV went back to stock Home')
+        return state.get('supervisorRunning') is True
+
+    def new_log() -> bytes:
+        log = backend.read_launcher_log(install_dir)
+        return log[len(before):] if log.startswith(before) else log
+
+    deadline = time.monotonic() + LAUNCHER_START_TIMEOUT_S
+    while time.monotonic() < deadline:
+        alive = running()
+        if alive and b'"stage":"first-frame"' in new_log():
+            time.sleep(LAUNCHER_SETTLE_S)
+            # The supervisor restarts a crashing Home a few times, so being alive is not enough.
+            if running() and b'"stage":"launcher-restart"' not in new_log():
+                return
+            raise RuntimeError('the launcher stopped just after starting')
+        time.sleep(1)
+    raise RuntimeError('the launcher drew nothing before the time limit')
+
+
+def do_update(install_dir: str, ui_dir: Path, supervisor_dir: Path, assets_dir: Path, backend,
+              guard: NeverTouchGuard, *, release: str | None, confirm, allow_older: bool = False) -> dict:
+    """Upgrade, restart and check the launcher; put the previous version back if it does not come up."""
+    def step(message: str) -> None:
+        print(message, file=sys.stderr, flush=True)
+
+    manifest_path = f'{install_dir}/manifest.json'
+    previous = f'{install_dir}/previous'
+    backend.check_rollback_paths([f'{install_dir}/{name}' for name in (
+        'manifest.json', 'model-profile.json', 'boot.sh', 'enabled', 'bin', 'assets', 'previous')])
+    if not backend.exists(manifest_path):
+        raise SystemExit(f'Not installed at {install_dir}; run install first')
+    profile = json.loads(backend.read_bytes(f'{install_dir}/model-profile.json'))
+    if restore_strategy(profile) == 'reboot':
+        raise SystemExit('This TV can only return to stock Home by rebooting, so `update` cannot check the result. '
+                         'Use `disable --allow-reboot`, `upgrade` and `enable` instead.')
+
+    installed = json.loads(backend.read_bytes(manifest_path))
+    plan = build_install_plan(install_dir, ui_dir, supervisor_dir, assets_dir, None, None, guard, model_profile=profile)
+    versions = {'from': installed.get('release'), 'to': release}
+    old, new = release_version(versions['from']), release_version(release)
+    if old and new and new < old and not allow_older:
+        # An old release is still validly signed, so a bad mirror could offer one with known bugs.
+        raise SystemExit(f'{release} is older than the installed {versions["from"]}. To go back: --release {release}')
+    # A complete saved copy means an earlier update was interrupted: finish or undo that one.
+    # Never save over it, because the files in place may be a mix of two versions.
+    interrupted = backend.exists(f'{previous}/manifest.json')
+    if not interrupted and {f['tvPath']: f['sha256'] for f in plan['files']} == {f['tvPath']: f['sha256'] for f in installed['files']}:
+        return {'action': 'update', 'ok': True, 'updated': False, 'reason': 'already up to date', **versions}
+    if not confirm(f'Update the launcher from {versions["from"] or "an unrecorded version"} '
+                   f'to {release or "the given bundle"}?'):
+        return {'action': 'update', 'ok': True, 'updated': False, 'reason': 'cancelled', **versions}
+
+    if not interrupted:
+        step('Saving the installed version')
+        if backend.exists(previous):
+            backend.remove_tree(previous)
+        backend.mkdir(previous, 0o700, '0:0')
+        for name in ('bin', 'assets'):
+            backend.copy_tree(f'{install_dir}/{name}', f'{previous}/{name}')
+        for name in ('boot.sh', 'enabled', 'manifest.json'):  # The manifest goes last: it marks the copy complete.
+            if backend.exists(f'{install_dir}/{name}'):
+                backend.write_bytes(f'{previous}/{name}', backend.read_bytes(f'{install_dir}/{name}'), 0o644)
+        backend.sync()
+    was_enabled = backend.exists(f'{previous}/enabled')
+
+    step('Returning to stock Home')
+    do_disable(install_dir, backend, profile)
+    try:
+        step('Installing the new version')
+        do_upgrade(install_dir, ui_dir, supervisor_dir, assets_dir, profile, backend, guard,
+                   keep_profile=True, release=release)
+        if was_enabled:
+            step('Starting the new version')
+            do_enable(install_dir, backend, clear_fallback=True)
+            _start_and_verify(install_dir, backend)
+    except BaseException as exc:  # Ctrl-C and SystemExit must also end on a working launcher.
+        step(f'Update failed: {exc or type(exc).__name__}. Putting the previous version back')
+        do_disable(install_dir, backend, profile)
+        for name in ('bin', 'assets'):
+            backend.remove_tree(f'{install_dir}/{name}')
+            backend.copy_tree(f'{previous}/{name}', f'{install_dir}/{name}')
+        for name, mode in (('boot.sh', 0o755), ('manifest.json', 0o644)):
+            backend.write_bytes(f'{install_dir}/{name}', backend.read_bytes(f'{previous}/{name}'), mode)
+        backend.sync()
+        if was_enabled:
+            do_enable(install_dir, backend, clear_fallback=True)
+            _start_and_verify(install_dir, backend)
+        backend.remove_tree(previous)
+        return {'action': 'update', 'ok': False, 'updated': False, 'rolledBack': True,
+                'reason': str(exc) or type(exc).__name__, **versions}
+    backend.remove_tree(previous)
+    return {'action': 'update', 'ok': True, 'updated': True, 'started': was_enabled, **versions}
+
+
+def _supervisor_status(install_dir: str, backend) -> dict:
+    return backend.run_supervisor_cmd(
+        f'{install_dir}/bin/alvidaa-supervisor',
+        ['--status', '--boot-state', f'{install_dir}/runtime', '--stop-file', f'{install_dir}/disabled',
+         '--pid-file', f'{install_dir}/runtime/supervisor.pid'] + _profile_args(install_dir, backend))
 
 
 def _profile_args(install_dir: str, backend) -> list[str]:
@@ -2941,11 +3165,7 @@ def _run_restore(install_dir: str, backend, *, defer_reboot: bool = False, wait_
     # returns, but with a fallback marker and a failed result (finding 151). Let it finish.
     deadline = time.monotonic() + 45
     while wait_stop and time.monotonic() < deadline:
-        status = backend.run_supervisor_cmd(
-            f'{install_dir}/bin/alvidaa-supervisor',
-            ['--status', '--boot-state', f'{install_dir}/runtime', '--stop-file', f'{install_dir}/disabled',
-             '--pid-file', f'{install_dir}/runtime/supervisor.pid'] + _profile_args(install_dir, backend))
-        if (status.get('json') or {}).get('supervisorRunning') is not True:
+        if (_supervisor_status(install_dir, backend).get('json') or {}).get('supervisorRunning') is not True:
             break
         time.sleep(1)
     return backend.run_supervisor_cmd(
@@ -3192,6 +3412,8 @@ def do_status(install_dir: str, backend) -> dict:
         out['folderProtection'] = {'path': anchor, 'immutable': backend.dir_immutable(anchor, supervisor_path=sup_path)}
     if installed:
         manifest = json.loads(backend.read_bytes(manifest_path).decode('utf-8'))
+        if manifest.get('release'):
+            out['release'] = manifest['release']
         if manifest.get('modelProfile'):
             out['modelProfile'] = manifest['modelProfile']
         mismatches = []
@@ -3218,11 +3440,7 @@ def do_status(install_dir: str, backend) -> dict:
                 backend.exists(t['target']) and sha256_bytes(backend.read_bytes(t['target'])) == t['patchedSha256']
                 for t in tweaks
             )
-        out['supervisor'] = backend.run_supervisor_cmd(
-            f'{install_dir}/bin/alvidaa-supervisor',
-            ['--status', '--boot-state', f'{install_dir}/runtime', '--stop-file', f'{install_dir}/disabled',
-             '--pid-file', f'{install_dir}/runtime/supervisor.pid'] + _profile_args(install_dir, backend),
-        )
+        out['supervisor'] = _supervisor_status(install_dir, backend)
     return out
 
 
@@ -3678,19 +3896,47 @@ def note_path_warnings(res: dict, backend) -> None:
             f'{p} (the boot hook) is not root-owned: whoever owns it can already run code as root at boot' for p in hooks)
 
 
+def use_saved_connection(args) -> None:
+    """`update` without --host talks to the TV from the last successful `update`."""
+    try:
+        saved = json.loads(connection_path().read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        raise SystemExit('No saved TV yet. Pass --host, --port, --key and --known-hosts once; '
+                         '`update` remembers them.') from None
+    for name in CONNECTION_FIELDS:
+        value = saved[name]
+        setattr(args, name, Path(value) if value and name in ('key', 'known_hosts') else value)
+
+
+def save_connection(args) -> None:
+    """Remember where the TV is and where the key file lives. Never stores a key or token."""
+    saved = {name: getattr(args, name) for name in CONNECTION_FIELDS}
+    for name in ('key', 'known_hosts'):
+        saved[name] = str(saved[name].resolve()) if saved[name] else None
+    path = connection_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(saved, indent=2) + '\n', encoding='utf-8')
+    path.chmod(0o600)
+
+
+def connection_path() -> Path:
+    return Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'alvidaa/tv.json'
+
+
 def main(argv: list[str] | None = None) -> int:
     guard = NeverTouchGuard()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         'action',
         choices=[
-            'package', 'plan', 'doctor', 'trial', 'install', 'upgrade',
+            'package', 'plan', 'doctor', 'trial', 'install', 'upgrade', 'update',
             'disable', 'enable', 'uninstall', 'status',
-            'install-app', 'list-apps', 'remove-app',
+            'install-app', 'list-apps', 'remove-app', 'release-manifest', 'verify-release',
         ],
     )
     parser.add_argument('target', nargs='?', default=None,
-                        help='App directory/.tar.gz for `install-app`, or app id for `remove-app`')
+                        help='App directory/.tar.gz for `install-app`, app id for `remove-app`, or the archive '
+                             'directory for `release-manifest` and `verify-release`')
     parser.add_argument('--model-profile', default='auto',
                         help='Optional model profile ID from models.json. Default "auto": auto-probes the TV '
                              'directly on live --host --execute runs (no models.json entry required), otherwise '
@@ -3722,6 +3968,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--bundle', type=Path, default=None,
                         help='Portable ARMv7 release bundle (.tar.gz) created by `package` '
                              '(replaces --ui-dir, --supervisor-dir, and --assets-dir)')
+    parser.add_argument('--release', default=None,
+                        help='Release tag, such as v4.3. `update` installs the latest by default; naming one allows '
+                             'going back to an older release')
     parser.add_argument('--output', type=Path, default=DEFAULT_BUNDLE_PATH,
                         help='Output .tar.gz path for `package` (default: firmware/directfb-launcher/alvidaa-directfb-armv7.tar.gz)')
     parser.add_argument('--ui-dir', type=Path, default=None,
@@ -3758,10 +4007,33 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--port', type=int, default=8008, help='TV SSH port (default 8008)')
     parser.add_argument('--key', type=Path, default=None, help='SSH private key path')
     parser.add_argument('--known-hosts', type=Path, default=None, help='SSH known_hosts path')
-    parser.add_argument('--execute', action='store_true', help='Required to execute live SSH or vidaa-su changes on a TV')
+    parser.add_argument('--execute', action='store_true',
+                        help='Required to execute live SSH or vidaa-su changes on a TV (`update` asks instead)')
     args = parser.parse_args(argv)
 
+    if args.action in ('release-manifest', 'verify-release'):
+        if not args.target or not args.release:
+            raise SystemExit(f'`{args.action}` requires an archive directory and --release')
+        if args.action == 'release-manifest':
+            write_release_manifest(Path(args.target), args.release)
+        else:
+            verify_release_dir(Path(args.target), args.release)
+            print(f'{args.release}: signature and checksums OK')
+        return 0
+
+    confirmed = args.execute
+    named_release = args.release is not None
+    if args.action == 'update':
+        if args.local_root:
+            raise SystemExit('`update` starts and checks the launcher, so it needs a live TV')
+        if args.host is None:
+            use_saved_connection(args)
+        args.execute = True  # Read-only until do_update has asked.
+
     with contextlib.ExitStack() as stack:
+        if args.action == 'update' and args.bundle is None:
+            download_dir = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix='alvidaa-release-')))
+            args.release, args.bundle = fetch_release_bundle(args.release, download_dir)
         if args.bundle is not None:
             if args.action == 'package':
                 raise SystemExit('Do not pass --bundle to `package`')
@@ -3894,6 +4166,18 @@ def main(argv: list[str] | None = None) -> int:
                 install_dir, args.ui_dir, args.supervisor_dir, args.assets_dir,
                 profile, backend, guard, keep_profile=args.keep_profile,
             )
+        elif args.action == 'update':
+            def confirm(question: str) -> bool:
+                if confirmed:
+                    return True
+                if not sys.stdin.isatty():
+                    raise SystemExit('Pass --execute to update without being asked')
+                print(f'{question} [y/N] ', end='', file=sys.stderr, flush=True)
+                return sys.stdin.readline().strip().lower() in ('y', 'yes')
+
+            res = do_update(install_dir, args.ui_dir, args.supervisor_dir, args.assets_dir, backend, guard,
+                            release=args.release, confirm=confirm, allow_older=named_release)
+            save_connection(args)
         elif args.action == 'disable':
             res = do_disable(install_dir, backend, profile, allow_reboot=args.allow_reboot)
         elif args.action == 'enable':
@@ -3927,7 +4211,7 @@ def main(argv: list[str] | None = None) -> int:
 
         note_path_warnings(res, backend)
         print(json.dumps(res, indent=2))
-        return 0
+        return 0 if res.get('ok', True) else 1
 
 
 if __name__ == '__main__':

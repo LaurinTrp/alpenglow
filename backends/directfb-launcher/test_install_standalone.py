@@ -1017,6 +1017,237 @@ class InstallStandaloneTests(unittest.TestCase):
         self.assertTrue(st['hookIntact'])
         self.assertTrue(st['enabled'])
 
+    def _update_fixture(self, broken: bytes = b''):
+        """An installed, enabled v1; a v2 build; and a fake TV whose launcher draws unless its UI is `broken`."""
+        mod, install = self.mod, '/APPS/alvidaa/directfb'
+        guard = mod.NeverTouchGuard()
+
+        class FakeTv(mod.LocalRootBackend):
+            log, running, calls = b'', False, []
+
+            def start_launcher(self, install_dir):
+                self.calls.append('start')
+                self.running = self.read_bytes(f'{install_dir}/bin/alvidaa-ui') != broken
+                self.log += b'{"stage":"first-frame"}\n' if self.running else b'{"stage":"fallback"}\n'
+
+            def read_launcher_log(self, _install_dir):
+                return self.log
+
+            def run_supervisor_cmd(self, _path, args):
+                if self.exists(f'{install}/disabled'):
+                    self.running = False
+                if '--restore' in args:
+                    self.calls.append('restore')
+                    return {'rc': 0, 'json': {'result': {'ok': True}}}
+                return {'rc': 0, 'json': {'supervisorRunning': self.running,
+                                          'fallbackActive': not self.running and self.log.endswith(b'"fallback"}\n')}}
+
+        tv = FakeTv(self.local_tv, guard)
+        tv.log = b'{"stage":"first-frame"}\n'  # From before the update: must not count as a start.
+        plan = mod.build_install_plan(install, self.ui_dir, self.sup_dir, self.assets_dir, None, None, guard,
+                                      model_profile=mod.load_model_profile(mod.MODELS_JSON_PATH, None))
+        mod.do_install(plan, tv, enable=True)
+        tv.calls.clear()
+        ui_v2 = self.root / 'ui_v2'
+        make_candidate_dir(ui_v2, 'native-replacement-fmtv', b'\x7fELF-mock-ui-v2')
+
+        def update(ui=ui_v2, confirm=lambda _q: True, **options):
+            with patch.object(mod, 'LAUNCHER_SETTLE_S', 0), contextlib.redirect_stderr(io.StringIO()):
+                return mod.do_update(install, ui, self.sup_dir, self.assets_dir, tv, guard,
+                                     release='v9.9', confirm=confirm, **options)
+        return tv, install, update
+
+    def _tree(self) -> dict:
+        root = self.local_tv / 'APPS/alvidaa/directfb'
+        return {str(p.relative_to(root)): (p.read_bytes(), p.stat().st_mode & 0o777)
+                for p in root.rglob('*') if p.is_file()}
+
+    def test_update_installs_starts_and_then_reports_up_to_date(self) -> None:
+        tv, install, update = self._update_fixture()
+        before = self._tree()
+        self.assertEqual(update(confirm=lambda _q: False)['reason'], 'cancelled')
+        self.assertEqual(self._tree(), before)
+
+        res = update()
+        self.assertEqual((res['ok'], res['updated'], res['to']), (True, True, 'v9.9'))
+        self.assertEqual(tv.calls, ['restore', 'start'])
+        self.assertEqual(tv.read_bytes(f'{install}/bin/alvidaa-ui'), b'\x7fELF-mock-ui-v2')
+        self.assertTrue(tv.exists(f'{install}/enabled'))
+        self.assertFalse(tv.exists(f'{install}/previous'))
+        again = update()
+        self.assertEqual((again['updated'], again['reason'], again['from']), (False, 'already up to date', 'v9.9'))
+
+    def test_update_restores_and_restarts_the_previous_version_when_the_new_one_fails(self) -> None:
+        tv, _install, update = self._update_fixture(broken=b'\x7fELF-mock-ui-v2')
+        before = self._tree()
+        with patch.object(self.mod, 'do_upgrade', side_effect=SystemExit('refused')):
+            self.assertEqual(update()['reason'], 'refused')
+        self.assertEqual(self._tree(), before)
+        tv.calls.clear()
+        res = update()
+        self.assertEqual((res['ok'], res['rolledBack']), (False, True))
+        self.assertIn('failed to start', res['reason'])
+        self.assertEqual(self._tree(), before)
+        self.assertEqual(tv.calls, ['restore', 'start', 'restore', 'start'])
+        self.assertTrue(tv.running)
+
+    def test_update_restores_the_previous_version_when_home_keeps_crashing(self) -> None:
+        tv, install, update = self._update_fixture()
+        before, start = self._tree(), tv.start_launcher
+
+        def crash_loop(install_dir):
+            start(install_dir)
+            if tv.read_bytes(f'{install}/bin/alvidaa-ui') == b'\x7fELF-mock-ui-v2':
+                tv.log += b'{"stage":"launcher-restart"}\n'
+
+        with patch.object(tv, 'start_launcher', side_effect=crash_loop):
+            res = update()
+        self.assertEqual((res['ok'], res['rolledBack']), (False, True))
+        self.assertIn('stopped just after starting', res['reason'])
+        self.assertEqual(self._tree(), before)
+
+    def test_interrupted_update_keeps_the_good_copy_and_stays_enabled(self) -> None:
+        tv, install, update = self._update_fixture(broken=b'\x7fELF-mock-ui-v2')
+        before = self._tree()
+
+        def die(*_args, **_kwargs):  # The connection drops for good, so no rollback runs either.
+            tv.write_bytes(f'{install}/bin/alvidaa-ui', b'half-written', 0o755)
+            tv.remove_tree = lost
+            raise RuntimeError('connection lost')
+
+        def lost(*_args, **_kwargs):
+            raise RuntimeError('connection lost')
+
+        with patch.object(self.mod, 'do_upgrade', die), self.assertRaisesRegex(RuntimeError, 'connection lost'):
+            update()
+        self.assertTrue(tv.exists(f'{install}/disabled'))  # The TV boots to stock Home meanwhile.
+        del tv.remove_tree
+        self.assertTrue(update()['rolledBack'])
+        self.assertEqual(self._tree(), before)
+
+    def test_update_leaves_a_disabled_launcher_off(self) -> None:
+        tv, install, update = self._update_fixture()
+        self.mod.do_disable(install, tv)
+        tv.calls.clear()
+        self.assertEqual((update()['updated'], update()['updated']), (True, False))
+        self.assertNotIn('start', tv.calls)
+        self.assertFalse(tv.exists(f'{install}/enabled'))
+
+    def test_update_refuses_profiles_that_restore_by_rebooting(self) -> None:
+        tv, install, update = self._update_fixture()
+        profile = json.loads(tv.read_bytes(f'{install}/model-profile.json'))
+        tv.write_bytes(f'{install}/model-profile.json',
+                       json.dumps({**profile, 'restoreStrategy': 'reboot'}).encode(), 0o644)
+        before = self._tree()
+        with self.assertRaisesRegex(SystemExit, 'rebooting'):
+            update()
+        self.assertEqual(self._tree(), before)
+
+    def _release_fixture(self, tag: str = 'v9.9'):
+        """A signed release in a fake GitHub, trusted through a throwaway key."""
+        keys, files = self.root / 'trusted', self.root / 'release'
+        keys.mkdir()
+        files.mkdir()
+        for name in ('main', 'stranger'):
+            subprocess.run(['openssl', 'genpkey', '-algorithm', 'EC', '-pkeyopt', 'ec_paramgen_curve:P-256',
+                            '-out', str(self.root / f'{name}.key')], check=True, capture_output=True)
+        subprocess.run(['openssl', 'pkey', '-in', str(self.root / 'main.key'), '-pubout',
+                        '-out', str(keys / 'main.pub')], check=True, capture_output=True)
+        bundle = files / self.mod.DEFAULT_BUNDLE_PATH.name
+        bundle.write_bytes(b'bundle')
+        (files / f'{bundle.name}.sha256').write_text(f'{hashlib.sha256(b"bundle").hexdigest()}  {bundle.name}\n')
+        served = {'tag': tag}
+
+        def sign(key='main', release=tag):
+            self.mod.write_release_manifest(files, release)
+            manifest = files / self.mod.RELEASE_MANIFEST
+            subprocess.run(['openssl', 'dgst', '-sha256', '-sign', str(self.root / f'{key}.key'),
+                            '-out', f'{manifest}.sig', str(manifest)], check=True, capture_output=True)
+
+        def fake_open(req, timeout):
+            if req.full_url.startswith(self.mod.RELEASES_API):
+                return io.BytesIO(json.dumps({'tag_name': served['tag'], 'assets': [
+                    {'name': f.name, 'browser_download_url': f'https://x/{f.name}'} for f in files.iterdir()]}).encode())
+            return io.BytesIO((files / req.full_url.rsplit('/', 1)[1]).read_bytes())
+
+        for patcher in (patch.object(self.mod, 'RELEASE_KEYS_DIR', keys),
+                        patch.object(self.mod.urllib.request, 'urlopen', fake_open)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        sign()
+        return files, bundle, served, sign
+
+    def test_signed_release_is_accepted_and_every_forgery_refused(self) -> None:
+        files, bundle, served, sign = self._release_fixture()
+        dest = self.root / 'dl'
+        dest.mkdir()
+        fetch = self.mod.fetch_release_bundle
+        self.assertEqual(fetch(None, dest)[0], 'v9.9')
+        self.mod.verify_release_dir(files, 'v9.9')
+        (dest / bundle.name).unlink()
+
+        def refused(message, tag=None):
+            with self.assertRaisesRegex(SystemExit, message):
+                fetch(tag, dest)
+            self.assertEqual(list(dest.iterdir()), [])
+
+        # Swapped bundle, even with a matching plain checksum file.
+        bundle.write_bytes(b'evil')
+        (files / f'{bundle.name}.sha256').write_text(f'{hashlib.sha256(b"evil").hexdigest()}  {bundle.name}\n')
+        refused('does not match')
+        with self.assertRaisesRegex(SystemExit, 'signed checksum'):
+            self.mod.verify_release_dir(files, 'v9.9')
+        self.mod.write_release_manifest(files, 'v9.9')  # Edited list, old signature.
+        refused('not signed by a trusted')
+        sign(key='stranger')
+        refused('not signed by a trusted')
+        bundle.write_bytes(b'bundle')
+        sign(release='v9.8')  # A genuine older release relabelled as the latest.
+        refused("signed file is for 'v9.8'")
+        served['tag'] = 'v9.8'
+        refused('Asked for v9.9 but got v9.8', tag='v9.9')
+        served['tag'] = 'v9.9'
+        (files / f'{self.mod.RELEASE_MANIFEST}.sig').unlink()
+        refused('v9.9 is not signed')
+
+    def test_unsigned_v4_2_installs_only_when_named(self) -> None:
+        files, bundle, _served, _sign = self._release_fixture('v4.2')
+        (files / f'{self.mod.RELEASE_MANIFEST}.sig').unlink()
+        with self.assertRaisesRegex(SystemExit, '--release v4.2'):
+            self.mod.fetch_release_bundle(None, self.root)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(self.mod.fetch_release_bundle('v4.2', self.root)[0], 'v4.2')
+            bundle.write_bytes(b'evil')
+            with self.assertRaisesRegex(SystemExit, 'does not match'):
+                self.mod.fetch_release_bundle('v4.2', self.root)
+
+    def test_update_refuses_an_older_release_unless_it_was_named(self) -> None:
+        tv, install, update = self._update_fixture()
+        update()  # Records v9.9.
+        manifest = json.loads(tv.read_bytes(f'{install}/manifest.json'))
+        tv.write_bytes(f'{install}/manifest.json', json.dumps({**manifest, 'release': 'v9.10'}).encode(), 0o644)
+        before = self._tree()
+        with self.assertRaisesRegex(SystemExit, 'v9.9 is older than the installed v9.10'):
+            update(ui=self.ui_dir)
+        self.assertEqual(self._tree(), before)
+        self.assertTrue(update(ui=self.ui_dir, allow_older=True)['updated'])
+
+    def test_saved_connection_round_trip_holds_paths_only(self) -> None:
+        key = self.root / 'key'
+        key.write_text('PRIVATE', encoding='utf-8')
+        args = self.mod.argparse.Namespace(transport='ssh', host='192.0.2.1', port=2222, key=key, known_hosts=key,
+                                           su_bin='vidaa-su', su_cmd_port=1, su_shell_port=2)
+        with patch.dict(os.environ, {'XDG_CONFIG_HOME': str(self.root / 'cfg')}):
+            loaded = self.mod.argparse.Namespace()
+            with self.assertRaisesRegex(SystemExit, 'No saved TV'):
+                self.mod.use_saved_connection(loaded)
+            self.mod.save_connection(args)
+            self.mod.use_saved_connection(loaded)
+            path = self.mod.connection_path()
+        self.assertEqual((loaded.host, loaded.port, loaded.key), ('192.0.2.1', 2222, key.resolve()))
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertNotIn('PRIVATE', path.read_text(encoding='utf-8'))
+
     def test_install_migrates_an_existing_install_from_the_old_default_dir(self) -> None:
         bundle = self.root / 'bundle.tar.gz'
         self.mod.package_bundle(self.ui_dir, self.sup_dir, self.assets_dir, bundle)

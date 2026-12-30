@@ -82,6 +82,7 @@ on your own LAN.
 | 75A61GEVS | EU | MTK9602 (armv7l) | U09.09 | V0000.09.09A.P0930 (75A61GEVS) | not confirmed on this unit (SSDP descriptors on :18400 and :3366 returned empty, as on sibling 43E7HQ) | Chromium 111 "odin" (armv7l), not re-read on this unit | untested | working | working | achieved | [@fernandesyuri33](https://github.com/fernandesyuri33) |
 | 43A5FE | EU_A | MTK9602 | U09.09 | V0000.09.09F.P0930 (43A5FE) | 3290 | Chromium 111 "odin" | untested | working | untested | achieved | [@krisstakos](https://github.com/krisstakos) |
 | 65Q70QEVS_0002 | EU (country not probed) | MTK9618 (aarch64 kernel 5.4.302, 32-bit ARM userland) | U09.60 | V0000.09.60A.Q0602 (65Q70QEVS_0002) | untested (not probed) | Chromium 111 | untested | partial | untested | achieved | [@MacRib](https://github.com/MacRib) |
+| 43A6KTUK (internal 43A53FEVS_0011) | ? | ? | U09.09 (build family; Hisense_GetOSVersion not read) | V0011.09.09C.P0930 | ? | ? | untested | untested | working | achieved | [u/Sufficient_Damage541](https://reddit.com/user/Sufficient_Damage541) |
 <!-- INVENTORY:END -->
 
 ## What each token means on each unit
@@ -416,6 +417,12 @@ never hand-edit between the markers.
 - `pairing` **untested** — Not exercised: this report used the root/SSH lane directly, not this repo's MQTT pairing flow.
 - `directfb` **partial** — The unmodified native-app-starter example (MIT, already in this repo) joined the TV's running Fusion session as a slave (session=0, force-slave, no-init-layer, no-sighandler) without stopping the vendor Home/SystemUI process. Two bounded runs (6s, 30s) over SSH; owner confirmed the window and tiles on screen, remote arrows moved the on-screen tile, OK played an audible chime (18 key presses on the 30s run), and the process exited cleanly on SIGTERM both times with no leftover window or process. Full Native Launcher replacement of SystemUI was not attempted, so recorded as partial.
 - `root` **achieved** — fetchFile wrote the installer IPK as uid 314; superwatch 83/82 installed it (Architecture: mtk9618); postinst ran as uid 0 with full capabilities and deployed a static key-only Dropbear on TCP 2222. A proof-and-revert cycle (write three markers, check, uninstall, re-check absence) ran before the persistent install.
+
+**43A6KTUK (internal 43A53FEVS_0011) — V0011.09.09C.P0930**
+- `native_home` **working** — Community reported (Reddit chat, 2026-12-29): stock launcher bundle md5 e988dfe7992a8d2eecea72c24896de05 matches the 43E7HQ profile; deployed directly with switch-home-43e7hq.sh after copying stock app.js to backup/app.js.stock. Cobalt notes: inline images as base64 data URIs (backdrop-filter and remote URLs ignored), step opacity in JS (CSS transition snaps), and use https://www.youtube.com/tv?launch=voice&vq=YouTube%20Music for the YouTube Music tile.
+- `file_bridge_traversal` **open** — Community reported: HiUtils fileRead/fileWrite with ../ traversal is open on this build.
+- `file_bridge_write` **open** — Community reported: HiUtils fileWrite with ../ traversal is open and used to plant /var/local/otaTest.sh.
+- `root` **achieved** — Community reported (Reddit chat, 2026-12-29): SELinux permissive; rc.local still has the uncommented otaTest.sh hook. Static Dropbear on port 2222 works when started with an explicit -r keyfile only (-R fails because /etc/dropbear/ does not exist; HAVE_GETUSERSHELL=1 falls back to /bin/sh without patching /etc/shells). A boot loop in otaTest.sh re-applies -I INPUT 1 / -I FIREWALL_IN_EULAON 1 ACCEPT on 2222 (and -D INPUT -j FIREWALL_IN_EULAON) every 30 s for ~10 min because a vendor daemon reloads firewall rules after rc.local.
 <!-- INVENTORY_DETAIL:END -->
 
 ## Community reports awaiting details
