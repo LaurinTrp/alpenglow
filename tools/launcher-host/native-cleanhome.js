@@ -96,7 +96,13 @@
     "#alvch #allgrid .tile.fav .star{display:block;}",
     "#alvch #toast{position:absolute;left:50%;top:180px;transform:translateX(-50%);background:rgba(10,12,16,.9);border:1px solid rgba(255,255,255,.2);border-radius:18px;padding:16px 34px;font-size:24px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;}",
     "#alvch #toast.on{opacity:1;}",
-    "#alvch #status{position:absolute;left:96px;top:760px;font-size:28px;color:#ced1d8;}"
+    "#alvch #status{position:absolute;left:96px;top:760px;font-size:28px;color:#ced1d8;}",
+    "#alvch #saver{position:absolute;left:0;top:0;width:100%;height:100%;background:rgba(6,9,17,.3);opacity:0;visibility:hidden;transition:opacity 1.1s ease;z-index:20;pointer-events:none;}",
+    "#alvch #root.saver-on #saver{opacity:1;visibility:visible;}",
+    "#alvch #svclock{position:absolute;left:0;top:430px;width:100%;text-align:center;transition:transform 6s ease-in-out;text-shadow:0 4px 30px rgba(0,0,0,.85);}",
+    "#alvch #svtime{font-size:150px;font-weight:300;letter-spacing:3px;line-height:1;}",
+    "#alvch #svdate{font-size:44px;font-weight:400;color:#e8eaf0;margin-top:16px;}",
+    "#alvch #root.saver-on #tabs,#alvch #root.saver-on #clock,#alvch #root.saver-on .page,#alvch #root.saver-on #all{opacity:0;transition:opacity .9s ease;pointer-events:none;}"
   ].join("");
 
   var HTML = [
@@ -109,6 +115,7 @@
     '<section class="page" id="p-tv"><div class="grid" id="tvmenu"></div></section>',
     '<section id="all"><h1>Alle Apps</h1><div id="allhint">OK \u00f6ffnen \u00b7 gedr\u00fcckt halten: Favorit \u00b7 Zur\u00fcck schlie\u00dfen</div><div id="allscroll"><div id="allgrid"></div></div></section>',
     '<div id="toast"></div>',
+    '<div id="saver"><div id="svclock"><div id="svtime">--:--</div><div id="svdate"></div></div></div>',
     '</div>'
   ].join("");
 
@@ -170,13 +177,27 @@
           var DAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
           var MONTHS = ["Januar", "Februar", "M\u00e4rz", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
           function pad(n) { return (n < 10 ? "0" : "") + n; }
-          function tick() { var d = new Date(); gid("time").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes());
-            gid("date").textContent = DAYS[d.getDay()] + ", " + d.getDate() + ". " + MONTHS[d.getMonth()]; }
+          function tick() { var d = new Date();
+            var tt = pad(d.getHours()) + ":" + pad(d.getMinutes()),
+                dd = DAYS[d.getDay()] + ", " + d.getDate() + ". " + MONTHS[d.getMonth()];
+            gid("time").textContent = tt; gid("date").textContent = dd;
+            gid("svtime").textContent = tt; gid("svdate").textContent = dd; }
 
           /* ---- toast ---- */
           var toastT = null;
           function toast(msg) { var t = gid("toast"); t.textContent = msg; t.classList.add("on");
             clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove("on"); }, 2400); }
+
+          /* ---- idle screensaver ---- */
+          var IDLE_MS = 300000, DRIFT_MS = 40000;   // screensaver after 5 min idle; clock drifts every 40s
+          function driftSaver(center) {
+            var dx = center ? 0 : Math.round((Math.random() * 2 - 1) * 520);
+            var dy = center ? 0 : Math.round((Math.random() * 2 - 1) * 330);
+            gid("svclock").style.transform = "translate(" + dx + "px," + dy + "px)";
+          }
+          function enterSaver() { if (vm._saver) return; vm._saver = true; driftSaver(true);
+            vm._nextDrift = Date.now() + DRIFT_MS; gid("root").classList.add("saver-on"); }
+          function exitSaver() { if (!vm._saver) return; vm._saver = false; gid("root").classList.remove("saver-on"); }
 
           /* ---- apps ---- */
           var PREFER = [/netflix/i, /magenta/i, /prime|amazon/i, /disney/i, /youtube/i, /rtl|tvnow/i, /ard|das erste/i, /zdf/i];
@@ -416,6 +437,8 @@
             var now = Date.now();
             if (event.keyCode === _lastKey && (now - _lastKeyAt) < 60) return;
             _lastKey = event.keyCode; _lastKeyAt = now;
+            vm._lastActive = now;
+            if (vm._saver) { exitSaver(); if (event.preventDefault) event.preventDefault(); if (event.stopPropagation) event.stopPropagation(); return; }
             if (!sdk.router || !sdk.router.isCurrentPathEqualTo || sdk.router.isCurrentPathEqualTo("/Launcher")) {
               if (handleKey(event.keyCode)) { if (event.preventDefault) event.preventDefault(); if (event.stopPropagation) event.stopPropagation(); }
             }
@@ -439,11 +462,16 @@
 
           /* ---- boot ---- */
           this._resizeFit(); applyWall(); tick(); renderDock(); renderInputs();
-          this._clockT = setInterval(function () { tick(); applyWall(); }, 1000);
+          vm._lastActive = Date.now(); vm._saver = false;
+          this._clockT = setInterval(function () { tick(); applyWall();
+            var now = Date.now();
+            if (!vm._saver) { if (vm._running && !doc.hidden && (now - vm._lastActive) >= IDLE_MS) enterSaver(); }
+            else if (now >= vm._nextDrift) { driftSaver(false); vm._nextDrift = now + DRIFT_MS; } }, 1000);
           this._running = true;
           try { platform.start(); } catch (e) {}
 
           function goHome() {   // reset to the Apps home (used on wake from standby / route re-entry)
+            exitSaver(); vm._lastActive = Date.now();
             if (moving) endMove(false);
             if (zone === "all") closeAll();
             tab = 0; zone = "content"; idx[0] = 0; idx[1] = 0; idx[2] = 0; allIdx = 0;
@@ -453,7 +481,7 @@
             if (!vm._running) { vm._running = true; try { platform.start(); } catch (e) {} }
             goHome();
           }
-          this._pause = function () { if (!vm._running) return; vm._running = false; try { platform.stop(); } catch (e) {} };
+          this._pause = function () { if (!vm._running) return; vm._running = false; exitSaver(); try { platform.stop(); } catch (e) {} };
           this._resume = function () { wake(); };
           this._visHandler = function () {   // Page Visibility: TV standby -> hidden, wake -> visible
             if (doc.hidden) { vm._hidden = true; return; }
