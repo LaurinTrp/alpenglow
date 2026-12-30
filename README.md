@@ -70,6 +70,11 @@ The persistent root shell + SSH foundation that makes a native swap possible on
 the 58A5LE is written up in the model report
 ([carteakey/alvidaa#247](https://github.com/carteakey/alvidaa/pull/247)).
 
+## Related
+
+- [**nineodernein/hisense-vidaa-clean-home**](https://github.com/nineodernein/hisense-vidaa-clean-home)
+  — another Hisense VIDAA clean-home project.
+
 ## Credits
 
 A fork of [**carteakey/alvidaa**](https://github.com/carteakey/alvidaa) — see the
