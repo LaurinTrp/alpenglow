@@ -35,6 +35,10 @@ This fork is focused on my own **Hisense 58A5LE** (VIDAA U09.60, firmware
 
 ![Dock edit mode](docs/screenshots/edit.jpg)
 
+**Screensaver** — after a few minutes idle, an ambient clock drifts over the wallpaper.
+
+![Idle screensaver with a drifting clock over the wallpaper](docs/screenshots/screensaver.jpg)
+
 ## Features
 
 - **Time-of-day wallpapers** — one mountain scene in four lightings (sunrise,
@@ -48,6 +52,8 @@ This fork is focused on my own **Hisense 58A5LE** (VIDAA U09.60, firmware
 - **Inputs** — TV, HDMI 1–3, AV, AirPlay, screen / content / music sharing,
   each showing whether something is connected.
 - **Wake to home** — returns to the Apps screen when the TV wakes from standby.
+- **Idle screensaver** — after a few minutes idle, the UI fades to a drifting
+  clock over the wallpaper (burn-in safe); any key dismisses it.
 - **No stock-home flash** — the launcher *is* the home bundle, so it loads
   directly on boot instead of bouncing through the stock home.
 
