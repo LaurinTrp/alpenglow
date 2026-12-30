@@ -1,97 +1,77 @@
-# alvidaa 👋
+# alvidaa — Native Clean-Home for Hisense 58A5LE
 
-**A custom home screen for Hisense VIDAA TVs.** Put your apps, HDMI inputs
-and clock on the home screen without sponsored tiles or recommendations.
+A **native, no-flash clean-home launcher** that replaces the stock VIDAA home
+screen directly inside the TV's own SystemUI — your apps, inputs and clock on a
+calm time-of-day backdrop, with no sponsored tiles, recommendation rows, or
+stock-home flash on boot.
 
-![alvidaa running on a Hisense VIDAA TV with a fjord backdrop, input cards and clock](docs/img/launcher-home.png)
+This fork is focused on my own **Hisense 58A5LE** (VIDAA U09.60, firmware
+`V0000.09.60A.Q0707`, MediaTek MT9603). It builds on
+[carteakey/alvidaa](https://github.com/carteakey/alvidaa).
 
-[Compatibility Explorer](https://carteakey.github.io/alvidaa/docs/compatibility.html) ·
-[Interactive demo](https://carteakey.github.io/alvidaa/docs/demo.html) ·
-[Latest release](https://github.com/carteakey/alvidaa/releases/latest) ·
-[Documentation](https://carteakey.github.io/alvidaa/) ·
-[Security](SECURITY.md)
+> **Own-TV-only, LAN-local, fully reversible.** No DRM circumvention. The
+> launcher is installed by a supervised swap of the stock `operationui` bundle,
+> with a first-frame crash fallback and a `rollback` kill-switch.
 
-<a id="start-here"></a>
+## Screens
 
-## Tested models
+**Home** — favourite apps, clock and a time-of-day wallpaper; hold OK on an app to edit.
 
-The community has reported **<!-- COUNT:BUILDS -->57<!-- /COUNT:BUILDS --> firmware builds**
-and written **<!-- COUNT:GUIDES -->53<!-- /COUNT:GUIDES --> model and firmware guides**.
+![Apps home on the Hisense 58A5LE native clean-home](docs/screenshots/apps.jpg)
 
-Find your **exact model and firmware** in the [compatibility table](docs/research/TESTED-MODELS.md).
-Check the column for the launcher you want. A successful temporary trial
-doesn't establish that a permanent install works.
+**Eingänge** — inputs and sources, each with a live "● Verbunden" connection status.
 
-For a read-only check, run `python3 -m http.server 8765 --directory launcher`
-from the repository root on your trusted LAN. Open
-`http://<computer-ip>:8765/fingerprint-full.html` in the TV browser.
-Stop the temporary server with Ctrl+C when finished. Other diagnostic pages
-can write to the TV.
+![Inputs screen with live connection status](docs/screenshots/inputs.jpg)
 
-<a id="quickstart--the-launcher"></a>
+**Fernseher** — TV settings, all apps, home customisation and the wallpaper switch.
 
-<a id="two-primary-launcher-lanes"></a>
+![TV menu screen](docs/screenshots/tv.jpg)
 
-## Getting started
+**Alle Apps** — every installed app in a grid; hold OK to toggle a favourite (★).
 
-Choose the **External Launcher** if you're keeping the TV on stock firmware.
-If you already have a supported rooted TV, the **Native Launcher** can run
-entirely on the TV.
+![All apps grid with favourite markers](docs/screenshots/all-apps.jpg)
 
-| | External Launcher | Native Launcher |
-|---|---|---|
-| Root required | No | Yes |
-| Runs on | Pi, NAS or PC plus the TV browser | TV itself using DirectFB |
-| What to expect | Keep the host awake. Stock Home can appear briefly. | Check the model's recovery procedure and OTA trade-off first. |
-| Setup | [Set up the External Launcher](docs/launcher/EXTERNAL-LAUNCHER.md) | [Set up the Native Launcher](docs/launcher/NATIVE-LAUNCHER.md) |
+**Edit mode** — pick up a dock app to reorder (◀ ▶) or remove (▼) it.
 
-Both options use the TV's existing streaming apps. Ads inside those apps are
-unaffected. This project targets VIDAA TVs and doesn't support Android TV
-or Google TV.
+![Dock edit mode](docs/screenshots/edit.jpg)
 
-<a id="repo-map"></a>
+## Features
 
-## Explore
+- **Time-of-day wallpapers** — one mountain scene in four lightings (sunrise,
+  midday, sunset, night) that switches automatically as the clock advances.
+- **Favourites dock** — your chosen apps with real icons, kept centred (equal
+  margins) however many you keep.
+- **Hold-to-edit** — press and hold OK on a dock app to enter edit mode, then
+  reorder with ◀ ▶ or remove with ▼; the layout is saved to the home.
+- **Alle Apps** — the full grid of installed apps; hold OK to add or remove a
+  favourite, with the star appearing immediately.
+- **Inputs** — TV, HDMI 1–3, AV, AirPlay, screen / content / music sharing,
+  each showing whether something is connected.
+- **Wake to home** — returns to the Apps screen when the TV wakes from standby.
+- **No stock-home flash** — the launcher *is* the home bundle, so it loads
+  directly on boot instead of bouncing through the stock home.
 
-- [Homebrew Channel](tools/homebrew/README.md) — browse app packages and learn how to install them.
-- [Launcher architecture](docs/launcher/LANES.md) — compare the two launchers, Legacy Native Home and the optional On-TV Bridge.
-- [Developer and documentation index](docs/README.md) — find source directories, the emulator and technical references.
-- [Project story](docs/project/STORY.md) — how the project started and how AI coding sessions helped build it.
+German UI, 1080p, tuned for the TV's Cobalt / SystemUI runtime.
 
-<a id="root"></a>
+## How it works
 
-## Research and safety
+The launcher is a single self-contained bundle that replaces the stock
+`operationui` launcher `app.js`:
 
-Use alvidaa only on a TV you own and on a trusted local network.
-Read the [security notes](SECURITY.md) before making changes, including the
-implications for firmware updates. Keep a recovery plan and keep credentials
-in `server/keys/`.
+- [`tools/launcher-host/native-cleanhome.js`](tools/launcher-host/native-cleanhome.js)
+  — the launcher itself (tabs, dock, Alle Apps, edit mode, time-of-day
+  wallpapers, standby wake).
+- [`tools/launcher-host/build-native-cleanhome.cjs`](tools/launcher-host/build-native-cleanhome.cjs)
+  — bakes the four wallpapers into the bundle as inline assets.
+- [`tools/launcher-host/switch-home-58a5le.sh`](tools/launcher-host/switch-home-58a5le.sh)
+  — supervised SystemUI swap with a first-frame fallback and a `rollback` path.
 
-The [model guides](docs/models/README.md) document observations for specific
-firmware builds. Check the [publication policy](docs/DISCLOSURE.md) before
-sharing findings.
+The persistent root shell + SSH foundation that makes a native swap possible on
+the 58A5LE is written up in the model report
+([carteakey/alvidaa#247](https://github.com/carteakey/alvidaa/pull/247)).
 
-<a id="maintainers"></a>
-<a id="contributors"></a>
+## Credits
 
-<a id="credits--safety"></a>
-
-## Community
-
-**[Report your TV by pull request](CONTRIBUTING.md)** with docs and JSON only.
-Please reserve issues for bugs and feature requests.
-
-### Built with alvidaa
-
-Community research and third-party projects built on top of alvidaa:
-
-- **[vidaa-tv-spyware](https://github.com/gwerneckp/vidaa-tv-spyware)** by [@gwerneckp](https://github.com/gwerneckp) — deep dive into Hisense VIDAA background telemetry (`HamService` / Nexxen audio ACR fingerprinting across HDMI & TV inputs, mic pipeline, usage logs) and how to turn each one off.
-- **[hisense-vidaa-clean-home](https://github.com/nineodernein/hisense-vidaa-clean-home)** by [@nineodernein](https://github.com/nineodernein) — custom VIDAA home screen with a native app dock, animated wallpapers, and focused DNS ad blocking (with firmware checks and rollback).
-- **[vidaa-glass](https://github.com/Piioni/vidaa-glass)** by [@Piioni](https://github.com/Piioni) — glass-dock native launcher (built on Free My TV) with rotating wallpapers, live input signal dots, and automatic HDMI switching when a console powers on.
-- **[vidaa-hdhr](https://github.com/rtype-cpu/vidaa-hdhr)**, **[vidaa-retro](https://github.com/rtype-cpu/vidaa-retro)**, & **[sdl2-vidaa](https://github.com/rtype-cpu/sdl2-vidaa)** by [@rtype-cpu](https://github.com/rtype-cpu) — HDHomeRun Live TV, native retro gaming, and SDL2 video/audio drivers for rooted VIDAA TVs.
-- **[vidaa-clean-home-plus](https://github.com/rawnav/vidaa-clean-home-plus)** by [@rawnav](https://github.com/rawnav) — ad-free home screen with cross-app continue-watching and a typing phone remote.
-
-Built something open-source on alvidaa? Open a PR to add it here.
-
-See [maintainers, contributors and prior work](CONTRIBUTORS.md) for the people
-and projects behind alvidaa. Released under the [MIT license](LICENSE).
+A fork of [**carteakey/alvidaa**](https://github.com/carteakey/alvidaa) — see the
+upstream project for the external launcher, the full multi-model compatibility
+work, and the documentation. Same licence; see [LICENSE](LICENSE).
