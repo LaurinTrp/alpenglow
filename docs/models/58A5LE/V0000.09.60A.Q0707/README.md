@@ -86,13 +86,13 @@ Same chain as the sibling 55U67LEVS, confirmed independently on this unit:
 - `/tmp/ipk_install_result` / `_status` are chown 314:314, so the result is
   readable back from the FaaS worker (uid 314).
 
-## Not attempted
+## Not achieved / not attempted
 
-- **Boot persistence** (a `serviceList.json` / boot-hook append, or any
-  autostart) — deliberately out of scope.
-- **Interactive root shell** (dropbear / telnet).
-- **Native Home replacement** inside the VIDAA runtime.
-- EDID / factory writes.
+- **Durable boot persistence** — *attempted via the PFM eval chain (below) and
+  not achieved* on this build.
+- **Interactive root shell** (dropbear / telnet) — not reached.
+- **Native Home replacement** inside the VIDAA runtime — not attempted.
+- EDID / factory writes — not attempted.
 
 ## Reversibility
 
@@ -132,3 +132,52 @@ exploitation. `/APPS` is writable+executable, but the boot-time invokers that
 would run code from it are on read-only, SELinux-guarded partitions. The
 owner's clean-home runs fine via the **External Launcher**; persistence was not
 pursued.
+
+## Persistence research — DebugPowerup / PFM eval chain (2026-12-30)
+
+The one root-persistence surface that survives this build's hardening (noexec
+`/var/local`, SELinux enforcing) is the vendor's own PFM boot-debug framework.
+Confirmed by reading the unit's `start-kilby.sh` and `pfm-manager.sh`:
+
+- `start-kilby.sh` runs as **root at every boot**. If `/var/local/DebugPowerup`
+  exists it calls `pfmDebug`, which — when `/var/local/pfmParse/PFMCheck`
+  exists — runs `bash /usr/local/scripts/pfm-manager.sh &` (backgrounded).
+- `pfm-manager.sh` `getPFMCheck()` / `getPlatform()` do a literal
+  **`eval "$line"`** over every line of `PFMCheck` and `Data/platform.txt`.
+  This executes attacker-controlled shell **as root**, in the vendor's own
+  (SELinux-allowed) domain, reading file *contents* (so `noexec` does not
+  apply). On the `continue`/`pfmAutorun` path there is no `reboot`; when
+  `runCount >= runMaxCount` it self-wipes (`rm -rf /var/local/pfmParse` + the
+  `DebugPowerup` flag).
+
+**One-shot boot root — verified.** A gate planted with `runCount=99`,
+`runMaxCount=1` and a payload line ran at boot and wrote a root-owned proof:
+`Uid: 0 0 0 0`, `CapEff: 000001ffffffffff`, at `/proc/uptime` **≈1.44 s**. The
+gate then self-wiped; the TV booted normally. Fully reversible.
+
+**Durable persistence — attempted, not achieved.** Three designs each hit a
+distinct early-boot obstacle:
+
+1. A detached supervisor daemon (re-planting the gate every 30 s) is **reaped
+   within milliseconds** at boot — `setsid` via `busybox` did not keep it
+   alive (standalone `setsid`/`nohup` absent; busybox provides them).
+2. A dead-man canary placed on `/APPS` fired falsely because **`/APPS` is not
+   mounted yet** when `pfm-manager` runs this early; `pfm-manager` reads
+   `/var/local`, which is mounted.
+3. Moving all state to `/var/local` with an inline payload and an
+   `exit 0`-before-self-wipe line still ended each boot with no proof and the
+   gate wiped — i.e. the canary read or the `eval`'d `exit 0` does not behave
+   at this boot stage as in an ordinary shell. Unresolved.
+
+**Safety observed throughout:** `pfm-manager` is backgrounded (cannot hang the
+boot); the gate self-wipes on the `runCount >= runMaxCount` path; the gate flag
+is removable by the unprivileged (uid 314) FaaS lane, which stays reachable
+because the TV always boots. Every attempt left the unit booting normally, and
+all gate/proof/canary files were removed afterward (nothing left on the TV).
+
+**Open question for a future session:** whether an `eval`'d `exit 0` in
+`PFMCheck` actually terminates `pfm-manager` before its self-wipe at this boot
+stage (a single-shot proof written to `/APPS`, which is readable, would settle
+it), or whether durable persistence needs registering as a vendor-tracked
+service instead. No boot hook, shell, or native-UI change was installed.
+
