@@ -1,9 +1,10 @@
-# alvidaa — Native Clean-Home for Hisense 58A5LE
+# Alpenglow — a native clean-home for Hisense VIDAA TVs
 
 A **native, no-flash clean-home launcher** that replaces the stock VIDAA home
 screen directly inside the TV's own SystemUI — your apps, inputs and clock on a
-calm time-of-day backdrop, with no sponsored tiles, recommendation rows, or
-stock-home flash on boot.
+calm time-of-day mountain backdrop that shifts from sunrise to midday to sunset
+to night, like the *alpenglow* on the peaks — with no sponsored tiles,
+recommendation rows, or stock-home flash on boot.
 
 This fork is focused on my own **Hisense 58A5LE** (VIDAA U09.60, firmware
 `V0000.09.60A.Q0707`, MediaTek MT9603). It builds on
