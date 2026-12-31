@@ -207,7 +207,7 @@
             clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove("on"); }, 2400); }
 
           /* ---- idle screensaver ---- */
-          var DRIFT_MS = 40000;                                 // clock drifts every 40s
+          var DRIFT_MS = 60000;                                 // clock drifts + scene cross-fades every 60s
           var IDLE_MS = load(SK.saverDelay, 300000);            // screensaver idle delay (0 = off)
           var saverVariety = load(SK.saverVariety, 1);          // cycle scenes while idle
           function driftSaver(center) {

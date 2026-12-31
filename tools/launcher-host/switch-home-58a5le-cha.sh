@@ -71,6 +71,12 @@ case "$MODE" in
     [ -f "$BACKUP/app.js.stock" ] || fail "stock backup missing"
     [ -d "$BACKUP/compiled_js" ] || fail "no stock cache backup; run install first"
     ;;
+  reswap)
+    # Update an already-installed native home to a new candidate (gateless UI update;
+    # no stock backup / cache backup needed, the JS cache is just reset and recompiled).
+    [ "$(md5of "$CANDIDATE")" = "$CANDIDATE_MD5" ] || fail "candidate hash mismatch"
+    [ "$(md5of "$APP")" != "$STOCK_MD5" ] || fail "reswap expects a native home already installed, not stock"
+    ;;
   rollback)
     [ -f "$BACKUP/app.js.stock" ] || fail "stock backup missing"
     ;;
@@ -102,7 +108,7 @@ fi
 log "SystemUI stopped (wait ${i}s)"
 
 # Mutate files only while the UI engine is down (55A7KAU lesson).
-if [ "$MODE" = install ] || [ "$MODE" = switch ]; then
+if [ "$MODE" = install ] || [ "$MODE" = switch ] || [ "$MODE" = reswap ]; then
   tmp="$APP.alvidaa-tmp"
   /bin/cp "$CANDIDATE" "$tmp" || fail "cannot stage candidate"
   /bin/chown 305:909 "$tmp" || fail "cannot set owner 305:909"

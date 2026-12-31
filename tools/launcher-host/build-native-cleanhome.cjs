@@ -12,6 +12,8 @@ const { hash } = require('./native-trial.cjs');
 const PARTS = ['native-platform.js', 'native-cleanhome.js', 'native-entry.js'];
 const MARKER = 'ALVIDAA_NATIVE_HOME_V1';
 // time-of-day wallpaper keys (used by native-cleanhome.js) -> source JPEGs
+// Time-of-day scenes, 1:1 with the owner's four images (sunrise 06h / midday 12h /
+// sunset 17h / night 21h; thresholds in native-cleanhome.js timeOfDayWall).
 const WALLS = { 'mountain-sunrise': 'scene-morning.jpg', 'mountain-midday': 'scene-day.jpg',
   'mountain-sunset': 'scene-evening.jpg', 'mountain-night': 'scene-night.jpg' };
 const BG_DIR = path.resolve(__dirname, '../../launcher/bg');

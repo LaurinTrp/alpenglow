@@ -165,23 +165,24 @@ iptables -D OUTPUT -d 127.0.0.253 -j REJECT 2>/dev/null
 
 ## Route B — push an updated UI (Clean‑Home already installed)
 
-The live `app.js` is now the Clean‑Home (not stock), so `switch-home.sh install` won't match.
-For an update you **overwrite** `app.js` with the new candidate and reset the JS cache.
+The live `app.js` is the Clean‑Home (not stock), so `install`/`switch` won't apply. Use the
+**`reswap`** mode of `switch-home-58a5le-cha.sh`: it swaps `app.js` to a new candidate and resets
+the JS cache (no stock backup / cache backup needed), with the same supervised SystemUI restart
+as `install` (SIGTERM, env capture, `secure_exec` relaunch — never a hand‑rolled kill).
 
-1. **Build** the new candidate on the **same channel stock** (Route A step 0).
-2. **Stage** on the box + **re‑root** (Route A steps 2–3) → power‑cycle → `:8008` up.
-3. **Reswap** via `:8008` (owner `305:909`, mode `0640`), then restart SystemUI. Either:
-   - download the new candidate, `cp` it over `$A`, `chown 305:909 $A`, `chmod 0640 $A`,
-     clear `/var/local/hisenseUI/cobalt_home/.cache/cobalt/{compiled_js,uncompiled_js}` (rm + recreate,
-     owner `311:311`, mode `0751`), then SIGTERM `pidof SystemUI` and relaunch with
-     `secure_exec SystemUI /opt/hisenseUI/startgui.sh` under the captured SystemUI env — i.e. the
-     body of `switch-home-58a5le-cha.sh`; or
-   - restore stock first (`rollback`), then run `install` with the new candidate (two restarts).
+1. **Build** the new candidate on the current channel stock (Route A step 0); stage it + the
+   switch script on the box (Route A step 2).
+2. **Re‑root** (Route A step 3) → power‑cycle → `:8008` up.
+3. **Reswap** via `:8008`: recreate `/var/local/alvidaa/native-home`, download `switch-home.sh`
+   + the candidate, write `candidate.md5`, then run `/bin/sh native-home/switch-home.sh reswap`
+   (via `detach.js`, or backgrounded — the script `trap`s HUP). Poll `native-home/switch.done`
+   for `OK mode=reswap new=<pid>` and confirm `app.js` md5 == the new candidate.
 4. **Screenshot** to confirm, then **strip the gate** (Route A step 5) → power‑cycle.
 
-> The clean, low‑risk version of step 3 is a dedicated `reswap` mode. If you add one to
-> `switch-home-58a5le-cha.sh`, keep the SIGTERM‑not‑`kill -9` + env‑capture + `secure_exec`
-> relaunch exactly as `install` does (never hand‑roll the UI restart).
+> Same‑boot shortcut: a `:8008` shell started this boot keeps running after you strip the gate
+> (the supervisor dies only at the next reboot), so you can `reswap` again before the final
+> power‑cycle **without re‑rooting** — just recreate the tiny kit (`dl.js`, `native-home/`) first.
+> This is how v2→v3 was pushed in one session.
 
 ---
 
@@ -198,9 +199,11 @@ For an update you **overwrite** `app.js` with the new candidate and reset the JS
 
 ## Known issues / follow‑ups
 
-- **Time‑of‑day wallpaper**: showed the *night* scene at 14:42 on the fresh TV. Likely a clock/
-  timezone sync lag right after factory reset, or a threshold in `native-cleanhome.js`'s wallpaper
-  picker. Cosmetic; recheck once the clock has settled and adjust thresholds if it persists.
+- **Time‑of‑day scenes** (resolved): the four `launcher/bg/scene-{morning,day,evening,night}.jpg`
+  are 1:1 with the `mountain-{sunrise,midday,sunset,night}` keys. `timeOfDayWall` thresholds:
+  sunrise 06–11h, midday 11–17h, sunset 17–21h, night 21–06h. **Keep `scene-day.jpg` a bright
+  daytime scene** — a dark/moonlit image there renders a "moon at 2 pm" (the original bug was a
+  wrong `scene-day.jpg`, not the logic). The screensaver cross‑fades all four every 60 s while idle.
 - The **CHA switch script** (`switch-home-58a5le-cha.sh`) is the factory‑channel port of
   `switch-home-58a5le.sh` (CHB): only the `APP` path and `STOCK_MD5` differ.
 
