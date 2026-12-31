@@ -23,7 +23,7 @@ This fork is focused on my own **Hisense 58A5LE** (VIDAA U09.60, firmware
 
 ![Inputs screen with live connection status](docs/screenshots/inputs.jpg)
 
-**Fernseher** — TV settings, all apps, home customisation and the wallpaper switch.
+**Fernseher** — TV settings, all apps, home customisation and the launcher settings.
 
 ![TV menu screen](docs/screenshots/tv.jpg)
 
