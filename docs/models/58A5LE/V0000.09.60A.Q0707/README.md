@@ -105,7 +105,9 @@ Same chain as the sibling 55U67LEVS, confirmed independently on this unit:
 - **Native Home replacement** inside the VIDAA runtime — **achieved 2026-12-30**
   (the no-flash Lane-3 clean-home, installed by a supervised bundle swap with a
   live-restart validation and one-command `rollback`; see *Native clean-home*
-  below). This was the real brick-risk step, unblocked by the persistent root shell.
+  below). This was the real brick-risk step, unblocked by the persistent root
+  shell — but **installed gateless**: the persistence gate itself disables the
+  App Store/Disney+, so root is kept only for the swap (see *Native clean-home*).
 - EDID / factory writes — not attempted.
 
 ## Reversibility
@@ -286,6 +288,21 @@ external lane.
   reboots: a full clean-home with a favourite-app dock, live inputs/sources +
   connection status, a TV-settings / all-apps menu, time-of-day wallpapers, and
   an idle screensaver.
+
+**Gateless in production — the persistence/apps trade-off (2026-12-31).** The PFM
+debug-powerup gate, *while active*, **disables the VIDAA App Store and Disney+**
+(and other cloud/DRM apps); everything else — Netflix, Prime, YouTube, ZDF,
+Crunchyroll, inputs — keeps working. Proven by stripping the gate (no factory
+reset) and watching the apps recover: it is the gate, not DNS / OTA / account /
+firmware. Because the `app.js` swap is **durable without any running root** (a
+writable `/APPS` file the TV doesn't revert on a normal boot), the real install
+is **gateless** — root transiently to swap, then strip the gate
+(`rm -rf /var/local/alvidaa /var/local/pfmParse; rm -f /var/local/DebugPowerup`)
+and cold-boot so the apps come back. Persistent root and the cloud apps are
+mutually exclusive here, so root is kept only for installing/updating. (After a
+**factory reset** the active `operationui` channel reverts **CHB → CHA** — a
+different stock bundle/hash; build on the current channel. UI updates reuse the
+swap without needing stock via a `reswap` mode.)
 
 **Cobalt/SystemUI findings (this build's engine), for the lane:** `display:grid`,
 flex `gap`, the CSS `inset` shorthand and `box-sizing:border-box` are **not
