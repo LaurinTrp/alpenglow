@@ -163,6 +163,9 @@
           var keys = (sdk && sdk.key && sdk.key.KEYMAP) || {};
           var K_LEFT = keys.LEFT, K_RIGHT = keys.RIGHT, K_UP = keys.UP, K_DOWN = keys.DOWN,
             K_OK = keys.ENTER, K_BACK = keys.BACK, K_RETURN = keys.RETURN;
+          var K_FAV = 659;   // the remote's custom (heart+) button
+          var K_SOURCE = 505;   // the remote's Source/input button
+          var K_APPS = 615;   // the remote's Apps button
 
           /* ---- storage via the vendor SDK ---- */
           function load(k, d) { try { var v = sdk.storage.get(k); v = v == null ? null : JSON.parse(v); return v == null ? d : v; } catch (e) { return d; } }
@@ -339,8 +342,16 @@
             if (idx[0] >= list.length) idx[0] = Math.max(0, list.length - 1);
             paint();
           }
+          function isStore(a) { return /app\s*store/i.test(a.name); }
+          function allAppsSorted() {   // App Store first, then favourites (dock order), then the rest A-Z
+            var favs = FAVS || defaultFavs(), store = [], fav = [], rest = [];
+            APPS.forEach(function (a) { if (isStore(a)) store.push(a); else if (favs.indexOf(a.id) >= 0) fav.push(a); else rest.push(a); });
+            fav.sort(function (a, b) { return favs.indexOf(a.id) - favs.indexOf(b.id); });
+            rest.sort(function (a, b) { var x = a.name.toLowerCase(), y = b.name.toLowerCase(); return x < y ? -1 : x > y ? 1 : 0; });
+            return store.concat(fav, rest);
+          }
           function renderAll() { var g = gid("allgrid"), favs = FAVS || defaultFavs(); g.textContent = "";
-            APPS.forEach(function (a) { var t = makeTile(a); if (favs.indexOf(a.id) >= 0) t.classList.add("fav"); g.appendChild(t); });
+            allAppsSorted().forEach(function (a) { var t = makeTile(a); if (favs.indexOf(a.id) >= 0) t.classList.add("fav"); g.appendChild(t); });
             layoutGrid(g, 8, 180, 222, 41, 30); }
           function openAll() { renderAll(); zone = "all"; allIdx = 0; gid("all").classList.add("on"); paint(); }
           function closeAll() { zone = "content"; gid("all").classList.remove("on"); paint(); }
@@ -444,6 +455,18 @@
             else if (zone === "content" && tab === 0 && dock.children.length) { beginMove(); }
           }
           function handleKey(code) {
+            if (code === K_SOURCE) {   // Source button -> jump to the Eingänge (inputs) tab
+              if (moving) endMove(false);
+              var ov = gid("all"); if (ov) ov.classList.remove("on");
+              var pv = gid("prefs"); if (pv) pv.classList.remove("on");
+              tab = 1; zone = "content"; idx[1] = 0; paint(); return true;
+            }
+            if (code === K_APPS) {   // Apps button -> open Alle Apps
+              if (moving) endMove(false);
+              var pv3 = gid("prefs"); if (pv3) pv3.classList.remove("on");
+              if (zone !== "all") openAll();
+              return true;
+            }
             if (moving) {
               if (code === K_LEFT) moveBy(-1);
               else if (code === K_RIGHT) moveBy(1);
@@ -454,6 +477,12 @@
               return true;
             }
             if (zone === "prefs") return handlePrefsKey(code);
+            if (code === K_FAV) {   // custom (heart+) button -> toggle favourite on the focused app
+              var fel;
+              if (zone === "all") { fel = items()[allIdx]; if (fel) toggleFav(fel.dataset.id); return true; }
+              if (zone === "content" && tab === 0) { fel = items()[idx[0]]; if (fel) toggleFav(fel.dataset.id); return true; }
+              return false;
+            }
             var cols = zone === "all" ? 8 : (tab === 0 ? 99 : 4), n = items().length;
             if (code === K_OK) { if (!okHeld) { okHeld = true; okFired = false; clearTimeout(holdTimer); holdTimer = setTimeout(okLongFire, 350); } return true; }
             if (code === K_LEFT) {
