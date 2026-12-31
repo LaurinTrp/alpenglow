@@ -41,6 +41,7 @@
     "#alvch *{margin:0;padding:0;box-sizing:border-box;}",
     "#alvch #root{position:absolute;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;}",
     "#alvch #wall{position:absolute;left:0;top:0;width:100%;height:100%;background-position:center;background-size:cover;background-repeat:no-repeat;}",
+    "#alvch #wall2{position:absolute;left:0;top:0;width:100%;height:100%;background-position:center;background-size:cover;background-repeat:no-repeat;opacity:0;transition:opacity 1.3s ease;}",
     "#alvch #shade{position:absolute;left:0;top:0;width:100%;height:100%;background:linear-gradient(180deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,.05) 32%,rgba(0,0,0,.10) 55%,rgba(0,0,0,.78) 100%);}",
     "#alvch #tabs{position:absolute;left:96px;top:64px;display:flex;gap:12px;z-index:6;}",
     "#alvch .tab{font-size:30px;font-weight:700;color:#ced1d8;padding:12px 30px;border-radius:32px;border:2px solid transparent;}",
@@ -97,23 +98,35 @@
     "#alvch #toast{position:absolute;left:50%;top:180px;transform:translateX(-50%);background:rgba(10,12,16,.9);border:1px solid rgba(255,255,255,.2);border-radius:18px;padding:16px 34px;font-size:24px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;}",
     "#alvch #toast.on{opacity:1;}",
     "#alvch #status{position:absolute;left:96px;top:760px;font-size:28px;color:#ced1d8;}",
+    "#alvch #prefs{position:absolute;left:0;top:0;width:100%;height:100%;background:#060911;display:none;z-index:8;}",
+    "#alvch #prefs.on{display:block;}",
+    "#alvch #prefs h1{position:absolute;left:96px;top:64px;font-size:40px;}",
+    "#alvch #prefhint{position:absolute;right:96px;top:78px;font-size:22px;color:#ced1d8;}",
+    "#alvch #preflist{position:absolute;left:130px;right:130px;top:210px;}",
+    "#alvch .prefrow{display:flex;align-items:center;justify-content:space-between;height:94px;margin-bottom:14px;border-radius:22px;border:2px solid rgba(255,255,255,.08);background:rgba(25,28,34,.55);}",
+    "#alvch .prefrow.focus{background:#f7f8fa;color:#0b0e14;border-color:#f7f8fa;}",
+    "#alvch .preflabel{font-size:32px;font-weight:700;margin-left:38px;}",
+    "#alvch .prefval{font-size:30px;color:#ced1d8;display:flex;align-items:center;margin-right:38px;}",
+    "#alvch .prefrow.focus .prefval{color:#2a2f38;}",
+    "#alvch .prefval .chv{font-size:22px;opacity:.55;margin:0 14px;}",
     "#alvch #saver{position:absolute;left:0;top:0;width:100%;height:100%;background:rgba(6,9,17,.3);opacity:0;visibility:hidden;transition:opacity 1.1s ease;z-index:20;pointer-events:none;}",
     "#alvch #root.saver-on #saver{opacity:1;visibility:visible;}",
     "#alvch #svclock{position:absolute;left:0;top:430px;width:100%;text-align:center;transition:transform 6s ease-in-out;text-shadow:0 4px 30px rgba(0,0,0,.85);}",
     "#alvch #svtime{font-size:150px;font-weight:300;letter-spacing:3px;line-height:1;}",
     "#alvch #svdate{font-size:44px;font-weight:400;color:#e8eaf0;margin-top:16px;}",
-    "#alvch #root.saver-on #tabs,#alvch #root.saver-on #clock,#alvch #root.saver-on .page,#alvch #root.saver-on #all{opacity:0;transition:opacity .9s ease;pointer-events:none;}"
+    "#alvch #root.saver-on #tabs,#alvch #root.saver-on #clock,#alvch #root.saver-on .page,#alvch #root.saver-on #all,#alvch #root.saver-on #prefs{opacity:0;transition:opacity .9s ease;pointer-events:none;}"
   ].join("");
 
   var HTML = [
     '<div id="root">',
-    '<div id="wall"></div><div id="shade"></div>',
+    '<div id="wall"></div><div id="wall2"></div><div id="shade"></div>',
     '<div id="tabs"><div class="tab" data-tab="0">Apps</div><div class="tab" data-tab="1">Eing\u00e4nge</div><div class="tab" data-tab="2">Fernseher</div></div>',
     '<div id="clock"><div id="time">--:--</div><div id="date"></div></div>',
     '<section class="page" id="p-apps"><div id="status"></div><div id="dockwrap"><div id="dock"></div><div class="fade off" id="fadeL"></div><div class="fade off" id="fadeR"></div></div><div id="dockhint"></div><div id="allbtn"><div class="chev"></div><span>Alle Apps</span></div></section>',
     '<section class="page" id="p-inputs"><div class="grid" id="inputs"></div></section>',
     '<section class="page" id="p-tv"><div class="grid" id="tvmenu"></div></section>',
     '<section id="all"><h1>Alle Apps</h1><div id="allhint">OK \u00f6ffnen \u00b7 gedr\u00fcckt halten: Favorit \u00b7 Zur\u00fcck schlie\u00dfen</div><div id="allscroll"><div id="allgrid"></div></div></section>',
+    '<section id="prefs"><h1>Einstellungen</h1><div id="prefhint">\u25C0 \u25B6 \u00e4ndern \u00b7 Zur\u00fcck schlie\u00dfen</div><div id="preflist"></div></section>',
     '<div id="toast"></div>',
     '<div id="saver"><div id="svclock"><div id="svtime">--:--</div><div id="svdate"></div></div></div>',
     '</div>'
@@ -154,24 +167,27 @@
           /* ---- storage via the vendor SDK ---- */
           function load(k, d) { try { var v = sdk.storage.get(k); v = v == null ? null : JSON.parse(v); return v == null ? d : v; } catch (e) { return d; } }
           function save(k, v) { try { sdk.storage.set(k, JSON.stringify(v)); } catch (e) {} }
-          var SK = { favs: "cleanhome.favs.v1", wall: "cleanhome.wall.v2" };
+          var SK = { favs: "cleanhome.favs.v1", wall: "cleanhome.wall.v2", saverDelay: "cleanhome.saver.v1", saverVariety: "cleanhome.variety.v1" };
 
           /* ---- wallpaper (inlined data URIs baked by the builder) ---- */
           var WALLDATA = root.AlvidaaCleanWalls || {};
           var WALLS = ["auto", "mountain-sunrise", "mountain-midday", "mountain-sunset", "mountain-night", ""]; // stored as an index
           var WALL_LABELS = { "auto": "Tageszeit", "": "schlicht",
             "mountain-sunrise":"Berg am Morgen", "mountain-midday":"Berg am Tag", "mountain-sunset":"Berg am Abend", "mountain-night":"Berg bei Nacht" };
-          var wallIdx = load(SK.wall, 0) % WALLS.length, lastWall = null;
+          var SCENE_KEYS = ["mountain-sunrise", "mountain-midday", "mountain-sunset", "mountain-night"];
+          var wallIdx = load(SK.wall, 0) % WALLS.length, curWallKey = null, wallFadeT = null;
           function timeOfDayWall() { var h = new Date().getHours();
             if (h >= 6 && h < 11) return "mountain-sunrise"; if (h >= 11 && h < 17) return "mountain-midday";
             if (h >= 17 && h < 21) return "mountain-sunset"; return "mountain-night"; }
           function currentWall() { var w = WALLS[wallIdx % WALLS.length]; return w === "auto" ? timeOfDayWall() : w; }
-          function applyWall() { var key = currentWall(); if (key === lastWall) return; lastWall = key;
-            var uri = key && WALLDATA[key]; gid("wall").style.backgroundImage = uri
-              ? 'url("' + uri + '"),linear-gradient(160deg,#090e19,#14233b)' : "linear-gradient(160deg,#090e19,#14233b)"; }
-          function wallName() { var w = WALLS[wallIdx % WALLS.length];
-            return WALL_LABELS.hasOwnProperty(w) ? "Hintergrund: " + WALL_LABELS[w] : "Hintergrundbild " + wallIdx; }
-          function nextWall() { wallIdx = (wallIdx + 1) % WALLS.length; save(SK.wall, wallIdx); applyWall(); toast(wallName()); }
+          function wallBg(key) { var uri = key && WALLDATA[key];
+            return uri ? 'url("' + uri + '"),linear-gradient(160deg,#090e19,#14233b)' : "linear-gradient(160deg,#090e19,#14233b)"; }
+          function setWall(key) { if (key === curWallKey) return; var bg = wallBg(key);
+            if (curWallKey === null) { gid("wall").style.backgroundImage = bg; }
+            else { var w2 = gid("wall2"); w2.style.backgroundImage = bg; w2.style.opacity = "1";
+              clearTimeout(wallFadeT); wallFadeT = setTimeout(function () { gid("wall").style.backgroundImage = bg; w2.style.opacity = "0"; }, 1400); }
+            curWallKey = key; }
+          function applyWall() { setWall(currentWall()); }
 
           /* ---- clock ---- */
           var DAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
@@ -189,15 +205,19 @@
             clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove("on"); }, 2400); }
 
           /* ---- idle screensaver ---- */
-          var IDLE_MS = 300000, DRIFT_MS = 40000;   // screensaver after 5 min idle; clock drifts every 40s
+          var DRIFT_MS = 40000;                                 // clock drifts every 40s
+          var IDLE_MS = load(SK.saverDelay, 300000);            // screensaver idle delay (0 = off)
+          var saverVariety = load(SK.saverVariety, 1);          // cycle scenes while idle
           function driftSaver(center) {
             var dx = center ? 0 : Math.round((Math.random() * 2 - 1) * 520);
             var dy = center ? 0 : Math.round((Math.random() * 2 - 1) * 330);
             gid("svclock").style.transform = "translate(" + dx + "px," + dy + "px)";
           }
           function enterSaver() { if (vm._saver) return; vm._saver = true; driftSaver(true);
+            var ci = SCENE_KEYS.indexOf(curWallKey); vm._svWallI = ci < 0 ? 0 : ci;
             vm._nextDrift = Date.now() + DRIFT_MS; gid("root").classList.add("saver-on"); }
-          function exitSaver() { if (!vm._saver) return; vm._saver = false; gid("root").classList.remove("saver-on"); }
+          function cycleSaverWall() { vm._svWallI = (vm._svWallI + 1) % SCENE_KEYS.length; setWall(SCENE_KEYS[vm._svWallI]); }
+          function exitSaver() { if (!vm._saver) return; vm._saver = false; gid("root").classList.remove("saver-on"); applyWall(); }
 
           /* ---- apps ---- */
           var PREFER = [/netflix/i, /magenta/i, /prime|amazon/i, /disney/i, /youtube/i, /rtl|tvnow/i, /ard|das erste/i, /zdf/i];
@@ -261,7 +281,7 @@
             ["TV-Einstellungen", "Bild, Ton, Netzwerk \u2026", "tvsettings"],
             ["Alle Apps", "Alle installierten Apps", "all"],
             ["Startseite anpassen", "Favoriten sortieren", "edit"],
-            ["Hintergrundbild", "N\u00e4chstes Hintergrundbild", "wall"]
+            ["Einstellungen", "Schoner, Hintergrund \u2026", "prefs"]
           ];
           function card(title, sub, data) {
             var c = doc.createElement("div"); c.className = "card";
@@ -288,6 +308,7 @@
             return Array.prototype.slice.call(gid(tab === 1 ? "inputs" : "tvmenu").children);
           }
           function paint() {
+            if (zone === "prefs") { paintPrefs(); return; }
             qa(".focus").forEach(function (e) { e.classList.remove("focus"); });
             qa(".tab").forEach(function (e, i) { e.classList.toggle("current", i === tab); if (zone === "tabs" && i === tab) e.classList.add("focus"); });
             ["p-apps", "p-inputs", "p-tv"].forEach(function (p, i) { gid(p).classList.toggle("on", i === tab); });
@@ -338,6 +359,51 @@
             paint();
           }
 
+          /* ---- launcher settings (Einstellungen) ---- */
+          var PREFS = [
+            { key: "saver", label: "Bildschirmschoner", type: "choice",
+              opts: [{ v: 0, l: "Aus" }, { v: 120000, l: "2 Min" }, { v: 300000, l: "5 Min" }, { v: 600000, l: "10 Min" }, { v: 900000, l: "15 Min" }] },
+            { key: "variety", label: "Schoner-Bildwechsel", type: "choice",
+              opts: [{ v: 0, l: "Aus" }, { v: 1, l: "An" }] },
+            { key: "wall", label: "Hintergrund", type: "choice",
+              opts: [{ v: 0, l: "Automatisch" }, { v: 1, l: "Morgen" }, { v: 2, l: "Tag" }, { v: 3, l: "Abend" }, { v: 4, l: "Nacht" }, { v: 5, l: "Schlicht" }] },
+            { key: "resetfavs", label: "Favoriten zur\u00fccksetzen", type: "action" }
+          ];
+          var prefsIdx = 0;
+          function prefCur(r) { return r.key === "saver" ? IDLE_MS : r.key === "variety" ? saverVariety : r.key === "wall" ? wallIdx : 0; }
+          function prefValIndex(r) { var c = prefCur(r); for (var i = 0; i < r.opts.length; i++) if (r.opts[i].v === c) return i; return 0; }
+          function applyPref(r, v) {
+            if (r.key === "saver") { IDLE_MS = v; save(SK.saverDelay, v); }
+            else if (r.key === "variety") { saverVariety = v; save(SK.saverVariety, v); }
+            else if (r.key === "wall") { wallIdx = v; save(SK.wall, v); applyWall(); }
+          }
+          function doPrefAction(r) { if (r.key === "resetfavs") { FAVS = null; save(SK.favs, null); renderDock(); toast("Favoriten zur\u00fcckgesetzt"); } }
+          function renderPrefs() { var host = gid("preflist"); host.textContent = "";
+            PREFS.forEach(function (r) {
+              var row = doc.createElement("div"); row.className = "prefrow";
+              var lab = doc.createElement("div"); lab.className = "preflabel"; lab.textContent = r.label; row.appendChild(lab);
+              var val = doc.createElement("div"); val.className = "prefval";
+              if (r.type === "action") val.textContent = "Zur\u00fccksetzen \u203a";
+              else val.innerHTML = '<span class="chv">\u25C0</span>' + r.opts[prefValIndex(r)].l + '<span class="chv">\u25B6</span>';
+              row.appendChild(val); host.appendChild(row);
+            });
+            paintPrefs(); }
+          function paintPrefs() { var rows = gid("preflist").children; for (var i = 0; i < rows.length; i++) rows[i].classList.toggle("focus", i === prefsIdx); }
+          function openPrefs() { prefsIdx = 0; renderPrefs(); zone = "prefs"; gid("prefs").classList.add("on"); }
+          function closePrefs() { zone = "content"; gid("prefs").classList.remove("on"); paint(); }
+          function changePref(dir) { var r = PREFS[prefsIdx];
+            if (r.type === "action") { doPrefAction(r); return; }
+            var ni = (prefValIndex(r) + dir + r.opts.length) % r.opts.length; applyPref(r, r.opts[ni].v); renderPrefs(); }
+          function handlePrefsKey(code) {
+            if (code === K_UP) { prefsIdx = Math.max(0, prefsIdx - 1); paintPrefs(); }
+            else if (code === K_DOWN) { prefsIdx = Math.min(PREFS.length - 1, prefsIdx + 1); paintPrefs(); }
+            else if (code === K_LEFT) changePref(-1);
+            else if (code === K_RIGHT) changePref(1);
+            else if (code === K_OK) { var r = PREFS[prefsIdx]; if (r.type === "action") doPrefAction(r); else changePref(1); }
+            else if (code === K_BACK || code === K_RETURN) closePrefs();
+            else return false;
+            return true; }
+
           /* ---- reorder (entered from the Fernseher menu) ---- */
           function beginMove() { var t = dock.children[idx[0]]; if (!t) return;
             FAVS = dockApps().map(function (a) { return a.id; });
@@ -365,7 +431,7 @@
               case "tvsettings": try { platform.openSettings(); } catch (e) { toast("Einstellungen nicht verf\u00fcgbar"); } break;
               case "all": openAll(); break;
               case "edit": tab = 0; zone = "content"; paint(); if (dock.children.length) beginMove(); break;
-              case "wall": nextWall(); break;
+              case "prefs": openPrefs(); break;
             }
           }
           function onTab() { paint(); }
@@ -387,6 +453,7 @@
               else return false;
               return true;
             }
+            if (zone === "prefs") return handlePrefsKey(code);
             var cols = zone === "all" ? 8 : (tab === 0 ? 99 : 4), n = items().length;
             if (code === K_OK) { if (!okHeld) { okHeld = true; okFired = false; clearTimeout(holdTimer); holdTimer = setTimeout(okLongFire, 350); } return true; }
             if (code === K_LEFT) {
@@ -465,8 +532,8 @@
           vm._lastActive = Date.now(); vm._saver = false;
           this._clockT = setInterval(function () { tick(); applyWall();
             var now = Date.now();
-            if (!vm._saver) { if (vm._running && !doc.hidden && (now - vm._lastActive) >= IDLE_MS) enterSaver(); }
-            else if (now >= vm._nextDrift) { driftSaver(false); vm._nextDrift = now + DRIFT_MS; } }, 1000);
+            if (!vm._saver) { if (IDLE_MS > 0 && vm._running && !doc.hidden && (now - vm._lastActive) >= IDLE_MS) enterSaver(); }
+            else if (now >= vm._nextDrift) { driftSaver(false); if (saverVariety) cycleSaverWall(); vm._nextDrift = now + DRIFT_MS; } }, 1000);
           this._running = true;
           try { platform.start(); } catch (e) {}
 
@@ -474,6 +541,7 @@
             exitSaver(); vm._lastActive = Date.now();
             if (moving) endMove(false);
             if (zone === "all") closeAll();
+            var pf = gid("prefs"); if (pf) pf.classList.remove("on");
             tab = 0; zone = "content"; idx[0] = 0; idx[1] = 0; idx[2] = 0; allIdx = 0;
             tick(); applyWall(); paint();
           }
