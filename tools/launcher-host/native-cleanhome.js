@@ -67,11 +67,6 @@
     "#alvch .tile.moving .ico{transform:scale(1.09);box-shadow:0 0 0 5px #f7f8fa,0 0 0 11px rgba(120,170,255,.65);}",
     "#alvch .tile.moving .lbl{opacity:0;}",
     "#alvch .mv-move{position:absolute;left:0;top:-48px;width:180px;text-align:center;color:#f2f5ff;font-size:26px;line-height:1;text-shadow:0 2px 10px rgba(0,0,0,.75);pointer-events:none;}",
-    "#alvch .mv-del{position:absolute;left:0;top:190px;width:180px;display:flex;flex-direction:column;align-items:center;gap:4px;color:#ff7d7d;text-shadow:0 2px 10px rgba(0,0,0,.75);pointer-events:none;}",
-    "#alvch .mv-del .can{width:24px;height:25px;border:2.5px solid currentColor;border-top:none;border-radius:0 0 6px 6px;position:relative;margin-top:9px;}",
-    "#alvch .mv-del .can .lid{position:absolute;left:-6px;right:-6px;top:-7px;height:3px;background:currentColor;border-radius:2px;}",
-    "#alvch .mv-del .can .hdl{position:absolute;left:7px;right:7px;top:-12px;height:5px;border:2.5px solid currentColor;border-bottom:none;border-radius:3px 3px 0 0;}",
-    "#alvch .mv-del .arw{font-size:26px;line-height:1;}",
     "#alvch #dockhint{position:absolute;left:0;right:0;text-align:center;top:1036px;font-size:20px;color:rgba(206,209,216,.72);}",
     "#alvch #allbtn{position:absolute;left:834px;top:956px;width:244px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0 14px;border-radius:26px;color:#ced1d8;background:rgba(25,28,34,.72);border:2px solid rgba(255,255,255,.14);}",
     "#alvch #allbtn .chev{width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-top:13px solid currentColor;margin-bottom:4px;}",
@@ -95,6 +90,9 @@
     "#alvch #allgrid .tile .lbl{opacity:1;}",
     "#alvch .tile .star{display:none;position:absolute;right:12px;top:8px;font-size:26px;color:#ffd34d;text-shadow:0 1px 4px rgba(0,0,0,.7);pointer-events:none;}",
     "#alvch #allgrid .tile.fav .star{display:block;}",
+    "#alvch .hidetile .ico{background:#10141d;border:3px dashed rgba(255,255,255,.26);}",
+    "#alvch .hidetile .ico .txt{font-size:60px;font-weight:300;color:#aeb6c4;}",
+    "#alvch .hidetile.focus .ico{border-color:#0b0e14;}",
     "#alvch #toast{position:absolute;left:50%;top:180px;transform:translateX(-50%);background:rgba(10,12,16,.9);border:1px solid rgba(255,255,255,.2);border-radius:18px;padding:16px 34px;font-size:24px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;}",
     "#alvch #toast.on{opacity:1;}",
     "#alvch #status{position:absolute;left:96px;top:760px;font-size:28px;color:#ced1d8;}",
@@ -170,7 +168,8 @@
           /* ---- storage via the vendor SDK ---- */
           function load(k, d) { try { var v = sdk.storage.get(k); v = v == null ? null : JSON.parse(v); return v == null ? d : v; } catch (e) { return d; } }
           function save(k, v) { try { sdk.storage.set(k, JSON.stringify(v)); } catch (e) {} }
-          var SK = { favs: "cleanhome.favs.v1", wall: "cleanhome.wall.v2", saverDelay: "cleanhome.saver.v1", saverVariety: "cleanhome.variety.v1" };
+          var SK = { favs: "cleanhome.favs.v1", wall: "cleanhome.wall.v2", saverDelay: "cleanhome.saver.v1", saverVariety: "cleanhome.variety.v1", hidden: "cleanhome.hidden.v1" };
+          var hidden = load(SK.hidden, null), showHidden = false;   // hidden app ids (null until seeded with the App Store)
 
           /* ---- wallpaper (inlined data URIs baked by the builder) ---- */
           var WALLDATA = root.AlvidaaCleanWalls || {};
@@ -236,11 +235,13 @@
               out.push({ id: id, name: name, icon: appIconUrl(r) }); });
             return out; }
           function rank(a) { for (var i = 0; i < PREFER.length; i++) if (PREFER[i].test(a.name)) return i; return 99; }
-          function defaultFavs() { return APPS.slice().sort(function (a, b) { return rank(a) - rank(b); })
-            .filter(function (a) { return rank(a) < 99; }).concat(APPS.filter(function (a) { return rank(a) === 99; }))
+          function defaultFavs() { var av = APPS.filter(function (a) { return !isHidden(a.id); });
+            return av.slice().sort(function (a, b) { return rank(a) - rank(b); })
+            .filter(function (a) { return rank(a) < 99; }).concat(av.filter(function (a) { return rank(a) === 99; }))
             .slice(0, MAX_DOCK).map(function (a) { return a.id; }); }
           function byId(id) { for (var i = 0; i < APPS.length; i++) if (APPS[i].id === id) return APPS[i]; return null; }
-          function dockApps() { var ids = (FAVS || defaultFavs()).filter(function (id) { return byId(id); }); return ids.map(byId); }
+          function isHidden(id) { return !!hidden && hidden.indexOf(id) >= 0; }
+          function dockApps() { var ids = (FAVS || defaultFavs()).filter(function (id) { return byId(id) && !isHidden(id); }); return ids.map(byId); }
           function colorFor(name) { for (var i = 0; i < COLORS.length; i++) if (COLORS[i][0].test(name)) return COLORS[i][1]; return "#191c22"; }
 
           function makeTile(app) {
@@ -264,9 +265,12 @@
 
           /* ---- inputs ---- */
           var SOURCES = [];
+          function inputRank(name) { var n = String(name).toUpperCase().replace(/\s+/g, "");
+            if (n === "TV") return 0; var m = n.match(/^HDMI(\d)$/); return m ? parseInt(m[1], 10) : 100; }
           function renderInputs() {
             var g = gid("inputs"); g.textContent = "";
-            SOURCES.forEach(function (s) {
+            var srcs = SOURCES.slice().sort(function (a, b) { return inputRank(a.name) - inputRank(b.name); });
+            srcs.forEach(function (s) {
               var name = cleanName(s.name).replace(/^HDMI\s*(\d)$/i, "HDMI $1");
               var c = card(name, "", {}); c._sourceId = s.rawId;
               if (s.connected) { var cs = doc.createElement("div"); cs.className = "conn"; cs.textContent = "\u25cf Verbunden"; c.appendChild(cs); }
@@ -343,18 +347,38 @@
             paint();
           }
           function isStore(a) { return /app\s*store/i.test(a.name); }
-          function allAppsSorted() {   // App Store first, then favourites (dock order), then the rest A-Z
-            var favs = FAVS || defaultFavs(), store = [], fav = [], rest = [];
-            APPS.forEach(function (a) { if (isStore(a)) store.push(a); else if (favs.indexOf(a.id) >= 0) fav.push(a); else rest.push(a); });
+          function allAppsSorted() {   // favourites (dock order) first, then the rest A-Z; hidden excluded
+            var favs = FAVS || defaultFavs(), fav = [], rest = [];
+            APPS.forEach(function (a) { if (isHidden(a.id)) return; if (favs.indexOf(a.id) >= 0) fav.push(a); else rest.push(a); });
             fav.sort(function (a, b) { return favs.indexOf(a.id) - favs.indexOf(b.id); });
             rest.sort(function (a, b) { var x = a.name.toLowerCase(), y = b.name.toLowerCase(); return x < y ? -1 : x > y ? 1 : 0; });
-            return store.concat(fav, rest);
+            return fav.concat(rest);
+          }
+          function makeHideTile(n) {
+            var t = doc.createElement("div"); t.className = "tile hidetile"; t.dataset.hidetile = "1";
+            var ico = doc.createElement("div"); ico.className = "ico";
+            var s = doc.createElement("div"); s.className = "txt"; s.textContent = String(n); ico.appendChild(s);
+            var l = doc.createElement("div"); l.className = "lbl"; l.textContent = "Ausgeblendet"; t.appendChild(ico); t.appendChild(l);
+            return t;
           }
           function renderAll() { var g = gid("allgrid"), favs = FAVS || defaultFavs(); g.textContent = "";
-            allAppsSorted().forEach(function (a) { var t = makeTile(a); if (favs.indexOf(a.id) >= 0) t.classList.add("fav"); g.appendChild(t); });
+            if (showHidden) {
+              var hid = APPS.filter(function (a) { return isHidden(a.id); });
+              hid.sort(function (a, b) { var x = a.name.toLowerCase(), y = b.name.toLowerCase(); return x < y ? -1 : x > y ? 1 : 0; });
+              hid.forEach(function (a) { g.appendChild(makeTile(a)); });
+              gid("all").querySelector("h1").textContent = "Ausgeblendete Apps";
+              gid("allhint").textContent = "OK einblenden \u00b7 Zur\u00fcck schlie\u00dfen";
+            } else {
+              allAppsSorted().forEach(function (a) { var t = makeTile(a); if (favs.indexOf(a.id) >= 0) t.classList.add("fav"); g.appendChild(t); });
+              var nh = (hidden || []).length; if (nh) g.appendChild(makeHideTile(nh));
+              gid("all").querySelector("h1").textContent = "Alle Apps";
+              gid("allhint").textContent = "OK \u00f6ffnen \u00b7 halten: ausblenden \u00b7 \u2665 Favorit \u00b7 Zur\u00fcck";
+            }
             layoutGrid(g, 8, 180, 222, 41, 30); }
-          function openAll() { renderAll(); zone = "all"; allIdx = 0; gid("all").classList.add("on"); paint(); }
-          function closeAll() { zone = "content"; gid("all").classList.remove("on"); paint(); }
+          function openAll() { showHidden = false; renderAll(); zone = "all"; allIdx = 0; gid("all").classList.add("on"); paint(); }
+          function closeAll() { showHidden = false; zone = "content"; gid("all").classList.remove("on"); paint(); }
+          function openHidden() { showHidden = true; renderAll(); allIdx = 0; paint(); }
+          function closeHidden() { showHidden = false; renderAll(); allIdx = 0; paint(); }
           function toggleFav(id) {
             if (!byId(id)) return;
             var favs = (FAVS || defaultFavs()).slice(), at = favs.indexOf(id);
@@ -368,6 +392,23 @@
               var st = kids[k].querySelector(".star"); if (st) st.style.display = on ? "block" : "none";
             }
             paint();
+          }
+          function hideApp(id) {
+            if (!byId(id) || isHidden(id)) return;
+            hidden = (hidden || []).slice(); hidden.push(id); save(SK.hidden, hidden);
+            if (FAVS && FAVS.indexOf(id) >= 0) { FAVS = FAVS.filter(function (x) { return x !== id; }); save(SK.favs, FAVS); }
+            var nm = byId(id); renderDock(); renderAll();
+            var n = items().length; if (allIdx >= n) allIdx = Math.max(0, n - 1); paint();
+            toast((nm ? nm.name : "App") + " ausgeblendet");
+          }
+          function unhideApp(id) {
+            if (!isHidden(id)) return;
+            hidden = hidden.filter(function (x) { return x !== id; }); save(SK.hidden, hidden);
+            var nm = byId(id); renderDock();
+            if (!hidden.length) showHidden = false;
+            renderAll();
+            var n = items().length; if (allIdx >= n) allIdx = Math.max(0, n - 1); paint();
+            toast((nm ? nm.name : "App") + " eingeblendet");
           }
 
           /* ---- launcher settings (Einstellungen) ---- */
@@ -420,8 +461,7 @@
             FAVS = dockApps().map(function (a) { return a.id; });
             moving = { id: t.dataset.id, original: FAVS.slice() }; t.classList.add("moving");
             var mv = doc.createElement("div"); mv.className = "mv-move"; mv.textContent = "\u25C0\u00A0\u00A0\u00A0\u25B6"; t.appendChild(mv);
-            var dl = doc.createElement("div"); dl.className = "mv-del"; dl.innerHTML = '<div class="can"><i class="lid"></i><i class="hdl"></i></div><div class="arw">\u25BC</div>'; t.appendChild(dl);
-            toast("\u25c0 \u25b6 verschieben \u00b7 \u25bc entfernen \u00b7 OK fertig"); }
+            toast("\u25c0 \u25b6 verschieben \u00b7 OK fertig"); }
           function layoutDock() { for (var k = 0; k < dock.children.length; k++) dock.children[k].style.left = (k * 224) + "px"; }
           function moveBy(dx) { var i = FAVS.indexOf(moving.id), j = i + dx; if (j < 0 || j >= FAVS.length) return;
             FAVS.splice(i, 1); FAVS.splice(j, 0, moving.id);
@@ -436,7 +476,12 @@
           function activate() {
             if (zone === "more") { openAll(); return; }
             var list = items(), i = zone === "all" ? allIdx : idx[tab], el = list[i]; if (!el) return;
-            if (zone === "all" || tab === 0) { launch(el.dataset.id); return; }
+            if (zone === "all") {
+              if (el.dataset.hidetile) { openHidden(); return; }
+              if (showHidden) { unhideApp(el.dataset.id); return; }
+              launch(el.dataset.id); return;
+            }
+            if (tab === 0) { launch(el.dataset.id); return; }
             if (el._sourceId !== undefined) { switchSource(el._sourceId, el.querySelector(".t").textContent); return; }
             switch (el.dataset.action) {
               case "tvsettings": try { platform.openSettings(); } catch (e) { toast("Einstellungen nicht verf\u00fcgbar"); } break;
@@ -451,7 +496,7 @@
           var okHeld = false, okFired = false, holdTimer = null;
           function okLongFire() {
             okFired = true;
-            if (zone === "all") { var el = items()[allIdx]; if (el) toggleFav(el.dataset.id); }
+            if (zone === "all") { if (showHidden) return; var el = items()[allIdx]; if (el && !el.dataset.hidetile) hideApp(el.dataset.id); }
             else if (zone === "content" && tab === 0 && dock.children.length) { beginMove(); }
           }
           function handleKey(code) {
@@ -464,13 +509,12 @@
             if (code === K_APPS) {   // Apps button -> open Alle Apps
               if (moving) endMove(false);
               var pv3 = gid("prefs"); if (pv3) pv3.classList.remove("on");
-              if (zone !== "all") openAll();
+              openAll();
               return true;
             }
             if (moving) {
               if (code === K_LEFT) moveBy(-1);
               else if (code === K_RIGHT) moveBy(1);
-              else if (code === K_DOWN) { var mid = moving.id; endMove(true); toggleFav(mid); }
               else if (code === K_BACK || code === K_RETURN) endMove(false);
               else if (code === K_OK) { if (!okHeld) endMove(true); }
               else return false;
@@ -479,7 +523,7 @@
             if (zone === "prefs") return handlePrefsKey(code);
             if (code === K_FAV) {   // custom (heart+) button -> toggle favourite on the focused app
               var fel;
-              if (zone === "all") { fel = items()[allIdx]; if (fel) toggleFav(fel.dataset.id); return true; }
+              if (zone === "all") { if (showHidden) return true; fel = items()[allIdx]; if (fel && !fel.dataset.hidetile) toggleFav(fel.dataset.id); return true; }
               if (zone === "content" && tab === 0) { fel = items()[idx[0]]; if (fel) toggleFav(fel.dataset.id); return true; }
               return false;
             }
@@ -505,7 +549,7 @@
               else if (tab !== 0 && idx[tab] + cols < n) idx[tab] += cols;
               else if (zone === "content" && tab === 0) zone = "more";
             } else if (code === K_BACK || code === K_RETURN) {
-              if (zone === "all") { closeAll(); return true; }
+              if (zone === "all") { if (showHidden) closeHidden(); else closeAll(); return true; }
               if (zone === "more") { zone = "content"; }
               else if (zone === "tabs" || tab !== 0) { tab = 0; zone = "content"; onTab(); }
               else { idx[0] = 0; }
@@ -513,11 +557,31 @@
             paint(); return true;
           }
 
+          /* ---- one-time recommended-hide migration (reversible via the hidden view) ---- */
+          var HIDE_SEED_KEY = "cleanhome.hideseed.v2";
+          var RECO_HIDE = [/ads?\s*privacy/i, /richtlinien/i, /e-?manual/i, /art\s*gallery/i,
+            /^media$/i, /public\s*value/i, /smart\s*life/i, /^v\s*home$/i, /tv\s*browser/i,
+            /^chili$/i, /maxdome/i, /rakuten/i, /triller/i, /toongoggles/i, /haystack/i, /uefa/i,
+            /^nba$/i, /xbox/i, /pluto/i, /zattoo/i, /waipu/i, /o2\s*tv/i, /^wow$/i, /accuweather/i];
+          function applyHideSeed() {
+            if (load(HIDE_SEED_KEY, 0) || !APPS.length) return;
+            var h = (hidden || []).slice(), changed = false;
+            APPS.forEach(function (a) {
+              if (h.indexOf(a.id) >= 0) return;
+              for (var i = 0; i < RECO_HIDE.length; i++) if (RECO_HIDE[i].test(a.name)) { h.push(a.id); changed = true; break; }
+            });
+            if (changed) { hidden = h; save(SK.hidden, hidden); }
+            save(HIDE_SEED_KEY, 1);
+          }
+
           /* ---- platform wiring ---- */
           var platform = root.AlvidaaNativePlatform(sdk, function (data) {
             var fresh = normalize(data.apps);
             if (fresh.length || !APPS.length) {
-              if (JSON.stringify(fresh) !== JSON.stringify(APPS)) { APPS = fresh; renderDock(); }
+              if (JSON.stringify(fresh) !== JSON.stringify(APPS)) { APPS = fresh;
+                if (hidden === null) { hidden = APPS.filter(isStore).map(function (a) { return a.id; }); save(SK.hidden, hidden); }
+                applyHideSeed();
+                renderDock(); }
             }
             SOURCES = (data.sources || []).filter(function (s) { return s && s.sourceId != null; }).map(function (s) {
               return { rawId: s.sourceId, name: cleanName(s.sourceName || s.name), connected: signalOf(s) };
