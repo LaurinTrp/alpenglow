@@ -27,11 +27,15 @@ This fork is focused on my own **Hisense 58A5LE** (VIDAA U09.60, firmware
 
 ![TV menu screen](docs/screenshots/tv.jpg)
 
-**Alle Apps** — every installed app in a grid; hold OK to toggle a favourite (★).
+**Alle Apps** — installed apps in a grid, favourites first; hold OK to hide an app (the ♥ remote button toggles favourites). An **Ausgeblendet** tile opens the hidden apps.
 
-![All apps grid with favourite markers](docs/screenshots/all-apps.jpg)
+![All apps grid, favourites first, with the Ausgeblendet tile](docs/screenshots/all-apps.jpg)
 
-**Edit mode** — pick up a dock app to reorder (◀ ▶) or remove (▼) it.
+**Ausgeblendet** — hidden apps; press OK to bring one back. Unused VIDAA tiles and the App Store start here.
+
+![Hidden apps view](docs/screenshots/hidden.jpg)
+
+**Edit mode** — pick up a dock app and move it (◀ ▶); OK saves.
 
 ![Dock edit mode](docs/screenshots/edit.jpg)
 
@@ -50,11 +54,17 @@ This fork is focused on my own **Hisense 58A5LE** (VIDAA U09.60, firmware
 - **Favourites dock** — your chosen apps with real icons, kept centred (equal
   margins) however many you keep.
 - **Hold-to-edit** — press and hold OK on a dock app to enter edit mode, then
-  reorder with ◀ ▶ or remove with ▼; the layout is saved to the home.
-- **Alle Apps** — the full grid of installed apps; hold OK to add or remove a
-  favourite, with the star appearing immediately.
-- **Inputs** — TV, HDMI 1–3, AV, AirPlay, screen / content / music sharing,
-  each showing whether something is connected.
+  reorder with ◀ ▶; the layout is saved to the home.
+- **Alle Apps** — the full grid of installed apps, favourites first then
+  alphabetical; hold OK to hide an app, OK on the *Ausgeblendet* tile to manage
+  hidden apps.
+- **Hide apps** — keep the grid and dock to what you use; hidden apps (unused
+  VIDAA tiles, the App Store) move to the *Ausgeblendet* tile and return with one
+  press.
+- **Remote shortcuts** — the ♥ (heart) button toggles the focused app's
+  favourite, the Source button jumps to Eingänge, the Apps button opens Alle Apps.
+- **Inputs** — TV then HDMI 1–3 first, plus AV, AirPlay, screen / content /
+  music sharing, each showing whether something is connected.
 - **Wake to home** — returns to the Apps screen when the TV wakes from standby.
 - **Idle screensaver** — after a few minutes idle, the UI fades to a drifting
   clock over the wallpaper (burn-in safe), optionally cycling the four scenes;
